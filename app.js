@@ -1,0 +1,526 @@
+// Dodo Vokabeln – Logik
+const $ = (s) => document.querySelector(s);
+const STORE = 'dodo-vokabeln-v1';
+const DAY = 86400000;
+
+// Wiederholungsplan (Leitner-System): Stufe → Tage bis zur nächsten Abfrage
+const INTERVALS = [0, 1, 3, 7, 14, 30, 90];
+const STAGE_LABEL = ['sofort', '1 Tag', '3 Tage', '1 Wo.', '2 Wo.', '1 Mon.', '3 Mon.'];
+const STAGE_COLOR = ['#B8B0A0', '#FF7A7A', '#FF9F43', '#FFC94A', '#7BD88F', '#3CC46B', '#7C5CFF'];
+const MAX_STAGE = INTERVALS.length - 1;
+const SESSION_SIZE = 15;
+const SOURCES = [
+  ['film', '🎬', 'Film/Serie'], ['music', '🎵', 'Musik'], ['book', '📖', 'Buch'],
+  ['news', '📰', 'Artikel'], ['talk', '💬', 'Gespräch'], ['other', '✨', 'Sonstiges'],
+];
+const sourceIcon = (k) => (SOURCES.find((s) => s[0] === k) || SOURCES[5])[1];
+
+// ---------- Speicher ----------
+let state = load();
+function load() {
+  try { return { ...defaults(), ...JSON.parse(localStorage.getItem(STORE)) }; } catch { return defaults(); }
+}
+function defaults() { return { words: [], xp: 0, streak: 0, lastDay: null, reminder: '19:00' }; }
+function save() {
+  localStorage.setItem(STORE, JSON.stringify(state));
+  const due = dueWords().length;
+  if ('setAppBadge' in navigator) (due ? navigator.setAppBadge(due) : navigator.clearAppBadge()).catch(() => {});
+}
+
+// ---------- Datum ----------
+const startOfDay = (t = Date.now()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const isDue = (w) => w.due <= Date.now();
+const dueWords = () => state.words.filter(isDue).sort((a, b) => a.due - b.due);
+function currentStreak() {
+  if (!state.lastDay) return 0;
+  const today = dayKey(), yesterday = dayKey(Date.now() - DAY);
+  return state.lastDay === today || state.lastDay === yesterday ? state.streak : 0;
+}
+function relDue(w) {
+  if (isDue(w)) return 'heute fällig';
+  const days = Math.round((startOfDay(w.due) - startOfDay()) / DAY);
+  if (days === 1) return 'morgen';
+  if (days < 30) return `in ${days} Tagen`;
+  return new Date(w.due).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+}
+
+// ---------- Navigation ----------
+function show(view) {
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === view));
+  window.scrollTo(0, 0);
+  if (view === 'home') renderHome();
+  if (view === 'list') renderList();
+  if (view === 'add') setTimeout(() => $('#in-source').focus(), 50);
+}
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => show(t.dataset.view)));
+
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2200);
+}
+
+// ---------- Home ----------
+function renderHome() {
+  const due = dueWords().length, total = state.words.length;
+  $('#streak').textContent = currentStreak();
+  $('#xp').textContent = state.xp;
+  $('#due-count').textContent = due;
+  $('#stat-total').textContent = total;
+  $('#stat-new').textContent = state.words.filter((w) => w.stage === 0).length;
+  $('#stat-known').textContent = state.words.filter((w) => w.stage >= 5).length;
+
+  let mood = 'happy', msg;
+  if (!total) { msg = 'Hi, ich bin Dodo! Hast du heute ein neues Wort aufgeschnappt?'; mood = 'think'; }
+  else if (due) msg = due === 1 ? 'Ein Wort wartet auf dich. Das schaffst du in 30 Sekunden!' : `${due} Wörter warten auf dich. Los geht's!`;
+  else { msg = 'Alles erledigt für heute. Ich bin stolz auf dich!'; mood = 'joy'; }
+  $('#home-bubble').textContent = msg;
+  $('#home-dodo').innerHTML = dodoSVG(mood);
+
+  const btn = $('#btn-learn');
+  btn.disabled = !due;
+  btn.textContent = due ? 'Jetzt lernen' : 'Fertig ✓';
+
+  $('#plan').innerHTML = INTERVALS.map((_, i) => {
+    const n = state.words.filter((w) => w.stage === i).length;
+    return `<div class="plan-step">
+      <div class="plan-box" style="background:${STAGE_COLOR[i]}">${n}<small>${i === 0 ? 'Neu' : 'St. ' + i}</small></div>
+      <div class="plan-when">${i === 0 ? 'sofort' : STAGE_LABEL[i]}</div></div>`;
+  }).join('');
+  $('#reminder-time').value = state.reminder;
+}
+$('#btn-learn').addEventListener('click', startSession);
+
+// ---------- Übersetzen ----------
+let dir = { from: 'en', to: 'de' };
+let source = 'film';
+const LANG_NAME = { en: 'Englisch', de: 'Deutsch' };
+const SPEECH_LANG = { en: 'en-US', de: 'de-DE' };
+
+function renderDir() {
+  $('#dir-from').textContent = LANG_NAME[dir.from];
+  $('#dir-to').textContent = LANG_NAME[dir.to];
+  $('#in-source').placeholder = dir.from === 'en' ? 'English word or phrase …' : 'Deutsches Wort eingeben …';
+  $('#result-label').textContent = `Übersetzung ins ${LANG_NAME[dir.to]}e`;
+}
+$('#btn-swap').addEventListener('click', () => {
+  const src = $('#in-source').value, tgt = $('#in-target').value;
+  dir = { from: dir.to, to: dir.from };
+  renderDir();
+  if (tgt) { $('#in-source').value = tgt; $('#in-target').value = src; }
+  updateSaveBtn();
+});
+
+async function translate(text, from, to) {
+  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${from}|${to}`;
+  const res = await fetch(url);
+  const data = await res.json();
+  const main = data.responseData?.translatedText || '';
+  if (data.responseStatus !== 200 || /MYMEMORY WARNING|QUERY LENGTH/i.test(main)) throw new Error(main || 'Fehler');
+  const lowerSrc = text === text.toLowerCase();
+  const fix = (s) => {
+    s = s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim().replace(/[.!]$/, '');
+    // Englisch klein lassen, deutsche Nomen behalten ihren Großbuchstaben
+    if (lowerSrc && to === 'en') s = s.charAt(0).toLowerCase() + s.slice(1);
+    return s;
+  };
+  const seen = new Set();
+  const all = [main, ...(data.matches || []).filter((m) => Number(m.quality) >= 50).map((m) => m.translation)]
+    .map(fix)
+    .filter((s) => s && s.length < 60 && s.toLowerCase() !== text.toLowerCase())
+    .filter((s) => !/[“”"?¿]/.test(s) && s.split(/\s+/).length <= text.split(/\s+/).length + 2)
+    .filter((s) => (seen.has(s.toLowerCase()) ? false : seen.add(s.toLowerCase())));
+  return all.slice(0, 5);
+}
+
+let tTimer, tSeq = 0;
+$('#in-source').addEventListener('input', (e) => {
+  const text = e.target.value.trim();
+  // Umlaute verraten Deutsch → Richtung automatisch umstellen
+  if (/[äöüß]/i.test(text) && dir.from === 'en') { dir = { from: 'de', to: 'en' }; renderDir(); }
+  clearTimeout(tTimer);
+  if (!text) { $('#in-target').value = ''; $('#alts').innerHTML = ''; updateSaveBtn(); return; }
+  tTimer = setTimeout(() => runTranslate(text), 450);
+  updateSaveBtn();
+});
+async function runTranslate(text) {
+  const seq = ++tSeq;
+  $('#loader').hidden = false;
+  try {
+    const list = await translate(text, dir.from, dir.to);
+    if (seq !== tSeq) return;
+    $('#in-target').value = list[0] || '';
+    $('#alts').innerHTML = list.map((s, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-v="${esc(s)}">${esc(s)}</button>`).join('');
+  } catch {
+    if (seq === tSeq) toast('Keine Übersetzung gefunden. Trag sie einfach selbst ein.');
+  } finally {
+    if (seq === tSeq) $('#loader').hidden = true;
+    updateSaveBtn();
+  }
+}
+$('#alts').addEventListener('click', (e) => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  const v = c.dataset.v;
+  $('#alts').querySelectorAll('.chip').forEach((x) => x.classList.remove('on'));
+  c.classList.add('on');
+  $('#in-target').value = v;
+  updateSaveBtn();
+});
+$('#in-target').addEventListener('input', updateSaveBtn);
+function updateSaveBtn() { $('#btn-save').disabled = !($('#in-source').value.trim() && $('#in-target').value.trim()); }
+
+$('#source-chips').innerHTML = SOURCES.map(([k, i, l]) => `<button class="chip ${k === source ? 'on' : ''}" data-k="${k}">${i} ${l}</button>`).join('');
+$('#source-chips').addEventListener('click', (e) => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  source = c.dataset.k;
+  $('#source-chips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c));
+});
+
+$('#btn-save').addEventListener('click', () => {
+  const a = $('#in-source').value.trim(), b = $('#in-target').value.trim();
+  const en = dir.from === 'en' ? a : b, de = dir.from === 'en' ? b : a;
+  if (state.words.some((w) => w.en.toLowerCase() === en.toLowerCase())) { toast(`„${en}“ ist schon in deiner Liste`); return; }
+  state.words.unshift({
+    id: crypto.randomUUID?.() || String(Date.now() + Math.random()),
+    en, de, source, note: $('#in-note').value.trim(),
+    stage: 0, due: Date.now(), created: Date.now(), reviews: 0, correct: 0,
+  });
+  save();
+  $('#in-source').value = ''; $('#in-target').value = ''; $('#in-note').value = ''; $('#alts').innerHTML = '';
+  updateSaveBtn();
+  toast(`🦤 „${en}“ gespeichert!`);
+  $('#in-source').focus();
+});
+
+// ---------- Sprache: Vorlesen & Einsprechen ----------
+function speak(text, lang = 'en') {
+  if (!('speechSynthesis' in window) || !text) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = SPEECH_LANG[lang]; u.rate = 0.9;
+  speechSynthesis.speak(u);
+}
+$('#btn-speak-src').addEventListener('click', () => speak($('#in-source').value, dir.from));
+
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+$('#btn-mic').addEventListener('click', () => {
+  if (!Recognition) { toast('Tipp: Nutze das 🎤 auf deiner iPhone-Tastatur zum Diktieren.'); $('#in-source').focus(); return; }
+  if (rec) { rec.stop(); return; }
+  rec = new Recognition();
+  rec.lang = SPEECH_LANG[dir.from];
+  rec.interimResults = true;
+  rec.onresult = (e) => {
+    const text = Array.from(e.results).map((r) => r[0].transcript).join('');
+    $('#in-source').value = text.replace(/[.!?]$/, '');
+    $('#in-source').dispatchEvent(new Event('input'));
+  };
+  rec.onerror = (e) => { if (e.error === 'not-allowed') toast('Bitte erlaube den Mikrofonzugriff.'); };
+  rec.onend = () => { $('#btn-mic').classList.remove('listening'); rec = null; };
+  $('#btn-mic').classList.add('listening');
+  rec.start();
+});
+
+// ---------- Liste ----------
+function renderList() {
+  const q = $('#in-search').value.trim().toLowerCase();
+  const words = state.words.filter((w) => !q || `${w.en} ${w.de} ${w.note}`.toLowerCase().includes(q));
+  $('#list-count').textContent = state.words.length;
+  $('#wordlist').innerHTML = words.map((w) => `
+    <li class="word" data-id="${w.id}">
+      <span class="src">${sourceIcon(w.source)}</span>
+      <div class="txt"><div class="en">${esc(w.en)}</div><div class="de">${esc(w.de)}${w.note ? ' · ' + esc(w.note) : ''}</div></div>
+      <div class="lvl"><div class="lvl-dots">${INTERVALS.slice(1).map((_, i) => `<i class="${i < w.stage ? 'on' : ''}"></i>`).join('')}</div>${relDue(w)}</div>
+    </li>`).join('');
+  const empty = $('#list-empty');
+  empty.hidden = words.length > 0;
+  empty.innerHTML = state.words.length
+    ? `${dodoSVG('think')}Nichts gefunden.`
+    : `${dodoSVG('happy')}Noch keine Wörter. Tipp unten auf ＋ und füg dein erstes hinzu!`;
+}
+$('#in-search').addEventListener('input', renderList);
+
+let editing = null;
+$('#wordlist').addEventListener('click', (e) => {
+  const li = e.target.closest('.word'); if (!li) return;
+  editing = state.words.find((w) => w.id === li.dataset.id);
+  $('#ed-en').value = editing.en; $('#ed-de').value = editing.de; $('#ed-note').value = editing.note || '';
+  $('#ed-info').textContent = `${editing.stage === 0 ? 'Neu' : 'Stufe ' + editing.stage} · nächste Abfrage ${relDue(editing)} · ${editing.correct}/${editing.reviews} richtig`;
+  $('#sheet').hidden = false;
+});
+const closeSheet = () => { $('#sheet').hidden = true; editing = null; };
+$('#ed-cancel').addEventListener('click', closeSheet);
+$('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+$('#ed-save').addEventListener('click', () => {
+  Object.assign(editing, { en: $('#ed-en').value.trim() || editing.en, de: $('#ed-de').value.trim() || editing.de, note: $('#ed-note').value.trim() });
+  save(); closeSheet(); renderList();
+});
+$('#ed-reset').addEventListener('click', () => {
+  Object.assign(editing, { stage: 0, due: Date.now() }); save(); closeSheet(); renderList(); toast('Wort ist wieder fällig');
+});
+$('#ed-delete').addEventListener('click', () => {
+  if (!confirm(`„${editing.en}“ wirklich löschen?`)) return;
+  state.words = state.words.filter((w) => w !== editing); save(); closeSheet(); renderList();
+});
+
+// ---------- Lernen ----------
+let S = null; // aktuelle Lerneinheit
+
+function startSession() {
+  const queue = dueWords().slice(0, SESSION_SIZE);
+  if (!queue.length) return;
+  S = { queue: queue.map((w) => ({ w, retry: false })), total: queue.length, done: 0, firstTry: 0, xp: 0, graded: new Set() };
+  $('#learn').hidden = false;
+  document.body.style.overflow = 'hidden';
+  nextCard();
+}
+$('#btn-quit').addEventListener('click', () => {
+  if (S && S.done < S.total && !confirm('Lerneinheit beenden? Dein Fortschritt bis hier ist gespeichert.')) return;
+  endLearn();
+});
+function endLearn() {
+  $('#learn').hidden = true; document.body.style.overflow = ''; S = null; show('home');
+}
+
+function pickType(w) {
+  const enough = state.words.length >= 4;
+  if (w.stage <= 1) return enough ? 'choice' : 'flip';
+  if (w.stage <= 3) return enough && Math.random() < 0.5 ? 'choice' : 'type';
+  return Math.random() < 0.7 ? 'type' : 'flip';
+}
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function nextCard() {
+  $('#progress').style.width = `${(S.done / S.total) * 100}%`;
+  if (!S.queue.length) return finish();
+  const item = S.queue[0];
+  const w = item.w;
+  const type = item.retry ? (state.words.length >= 4 ? 'choice' : 'flip') : pickType(w);
+  const toEn = type === 'type' ? true : Math.random() < 0.5; // Frage auf Deutsch → Antwort Englisch
+  const ask = toEn ? w.de : w.en, answer = toEn ? w.en : w.de;
+  const askLang = toEn ? 'de' : 'en';
+  S.cur = { item, type, answer, ask, askLang, toEn };
+
+  const foot = $('#learn-foot');
+  foot.className = 'learn-foot';
+  const ctx = w.note ? `<span class="context">${sourceIcon(w.source)} ${esc(w.note)}</span>` : '';
+  const prompt = (mood) => `<div class="ex-prompt">${dodoSVG(mood)}<div class="bubble"><div>${esc(ask)}${ctx}</div>
+    ${askLang === 'en' ? `<button class="say" data-say="${esc(ask)}" aria-label="Vorlesen">🔊</button>` : ''}</div></div>`;
+
+  if (type === 'choice') {
+    const pool = shuffle(state.words.filter((x) => x.id !== w.id)).slice(0, 3).map((x) => (toEn ? x.en : x.de));
+    const opts = shuffle([answer, ...pool]);
+    S.cur.opts = opts;
+    $('#exercise').innerHTML = `<p class="ex-title">${item.retry ? 'Noch mal: ' : ''}Was bedeutet das?</p>${prompt('happy')}
+      <div class="options">${opts.map((o, i) => `<button class="option" data-i="${i}"><kbd>${i + 1}</kbd>${esc(o)}</button>`).join('')}</div>`;
+    footCheck(true);
+  } else if (type === 'type') {
+    $('#exercise').innerHTML = `<p class="ex-title">Schreib es auf Englisch</p>${prompt('think')}
+      <textarea class="field type-in" id="type-in" placeholder="Auf Englisch …" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>`;
+    footCheck(true);
+    const ta = $('#type-in');
+    ta.addEventListener('input', () => ($('#btn-check').disabled = !ta.value.trim()));
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (ta.value.trim()) check(); } });
+    setTimeout(() => ta.focus(), 100);
+  } else {
+    $('#exercise').innerHTML = `<p class="ex-title">Weißt du es?</p>${prompt('think')}<div id="flip-slot"></div>`;
+    foot.innerHTML = `<button class="btn primary big full" id="btn-reveal">Lösung zeigen</button>`;
+    $('#btn-reveal').onclick = () => {
+      $('#flip-slot').innerHTML = `<div class="flip-answer">${esc(answer)}</div>`;
+      foot.innerHTML = `<div class="foot-row"><button class="btn red big" id="f-no">Wusste ich nicht</button><button class="btn green big" id="f-yes">Wusste ich</button></div>`;
+      $('#f-no').onclick = () => grade(false, true);
+      $('#f-yes').onclick = () => grade(true, true);
+    };
+  }
+  if (askLang === 'en' && !item.retry) speak(ask, 'en');
+}
+
+function footCheck(disabled) {
+  $('#learn-foot').innerHTML = `<button class="btn primary big full" id="btn-check" ${disabled ? 'disabled' : ''}>Prüfen</button>`;
+  $('#btn-check').onclick = check;
+}
+
+$('#exercise').addEventListener('click', (e) => {
+  const say = e.target.closest('[data-say]');
+  if (say) return speak(say.dataset.say, 'en');
+  const opt = e.target.closest('.option');
+  if (opt && !S.cur.locked) {
+    $('#exercise').querySelectorAll('.option').forEach((o) => o.classList.toggle('sel', o === opt));
+    S.cur.sel = Number(opt.dataset.i);
+    $('#btn-check').disabled = false;
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (!S || !S.cur || S.cur.type !== 'choice' || S.cur.locked) return;
+  const n = Number(e.key);
+  if (n >= 1 && n <= 4) $('#exercise').querySelectorAll('.option')[n - 1]?.click();
+  if (e.key === 'Enter' && S.cur.sel != null) check();
+});
+
+function norm(s) {
+  return s.toLowerCase().trim()
+    .replace(/^(to|the|a|an|der|die|das|ein|eine|sich)\s+/, '')
+    .replace(/[.!?,;:"'’()]/g, '').replace(/\s+/g, ' ');
+}
+function lev(a, b) {
+  const m = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) m[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return m[a.length][b.length];
+}
+function compare(input, target) {
+  const opts = target.split(/[,;/]/).map(norm).filter(Boolean);
+  const i = norm(input);
+  if (!i) return 'wrong';
+  if (opts.includes(i) || norm(target) === i) return 'right';
+  if (opts.some((o) => o.length > 4 && lev(o, i) <= 1)) return 'typo';
+  return 'wrong';
+}
+
+function check() {
+  const c = S.cur; if (c.locked) return;
+  c.locked = true;
+  let ok;
+  if (c.type === 'choice') {
+    ok = c.opts[c.sel] === c.answer;
+    $('#exercise').querySelectorAll('.option').forEach((o, i) => {
+      if (c.opts[i] === c.answer) o.classList.add('right');
+      else if (i === c.sel) o.classList.add('wrong');
+    });
+  } else {
+    const r = compare($('#type-in').value, c.answer);
+    ok = r !== 'wrong';
+    c.typo = r === 'typo';
+    $('#type-in').disabled = true;
+  }
+  grade(ok, false);
+}
+
+const PRAISE = ['Super!', 'Klasse!', 'Genau!', 'Stark!', 'Perfekt!', 'Weiter so!'];
+function grade(ok, isFlip) {
+  const { item } = S.cur;
+  const w = item.w;
+  // Nur der erste Versuch zählt für den Wiederholungsplan
+  if (!S.graded.has(w.id)) {
+    S.graded.add(w.id);
+    w.reviews++;
+    if (ok) {
+      w.correct++;
+      w.stage = Math.min(w.stage + 1, MAX_STAGE);
+      w.due = startOfDay() + INTERVALS[w.stage] * DAY;
+      S.firstTry++; S.xp += 10;
+    } else {
+      w.stage = 1;
+      w.due = startOfDay() + DAY;
+    }
+    save();
+  }
+  S.queue.shift();
+  if (ok) S.done++;
+  else S.queue.push({ w, retry: true }); // falsch → kommt am Ende der Einheit nochmal
+
+  if (isFlip) return nextCard();
+
+  const foot = $('#learn-foot');
+  foot.className = `learn-foot ${ok ? 'ok' : 'bad'}`;
+  const sol = ok && !S.cur.typo ? '' : `<div class="sol">${S.cur.typo ? 'Kleiner Tippfehler. Richtig ist: ' : 'Richtig: '}${esc(S.cur.answer)}</div>`;
+  foot.innerHTML = `<div class="feedback"><div class="badge">${ok ? '✓' : '✕'}</div>
+    <div><b>${ok ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : 'Nicht ganz …'}</b>${sol}</div></div>
+    <button class="btn ${ok ? 'green' : 'red'} big full" id="btn-next">Weiter</button>`;
+  const prompt = $('#exercise .ex-prompt');
+  if (prompt) prompt.querySelector('svg').outerHTML = dodoSVG(ok ? 'joy' : 'sad');
+  $('#btn-next').onclick = nextCard;
+  $('#btn-next').focus();
+  if (!ok || S.cur.toEn) speak(S.cur.toEn ? S.cur.answer : w.en, 'en');
+}
+
+function finish() {
+  const today = dayKey();
+  if (state.lastDay !== today) {
+    state.streak = state.lastDay === dayKey(Date.now() - DAY) ? state.streak + 1 : 1;
+    state.lastDay = today;
+  }
+  state.xp += S.xp;
+  save();
+  const acc = Math.round((S.firstTry / S.total) * 100);
+  $('#exercise').innerHTML = `<div class="done">${dodoSVG('joy')}<h1>Einheit geschafft!</h1>
+    <div class="done-stats">
+      <div class="done-stat" style="border-color:var(--yellow)"><span style="background:var(--yellow)">XP</span><b>+${S.xp}</b></div>
+      <div class="done-stat" style="border-color:var(--green)"><span style="background:var(--green)">Treffer</span><b>${acc}%</b></div>
+      <div class="done-stat" style="border-color:#FF7A2F"><span style="background:#FF7A2F">Serie</span><b>🔥 ${state.streak}</b></div>
+    </div></div>`;
+  $('#learn-foot').className = 'learn-foot';
+  $('#learn-foot').innerHTML = `<button class="btn primary big full" id="btn-finish">Weiter</button>`;
+  $('#btn-finish').onclick = endLearn;
+  confetti();
+}
+function confetti() {
+  const colors = ['#7C5CFF', '#FFC94A', '#3CC46B', '#FF7A7A', '#4FC3F7'];
+  for (let i = 0; i < 60; i++) {
+    const c = document.createElement('i');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = 1.6 + Math.random() * 1.6 + 's';
+    c.style.animationDelay = Math.random() * 0.5 + 's';
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 4000);
+  }
+}
+
+// ---------- Erinnerung (Kalender) ----------
+$('#reminder-time').addEventListener('change', (e) => { state.reminder = e.target.value; save(); });
+$('#btn-ics').addEventListener('click', () => {
+  const [h, m] = (state.reminder || '19:00').split(':');
+  const d = new Date(); const pad = (n) => String(n).padStart(2, '0');
+  const start = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(h)}${pad(m)}00`;
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const url = location.href.split('#')[0];
+  const ics = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dodo Vokabeln//DE', 'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT', `UID:dodo-vokabeln-reminder-${Date.now()}`, `DTSTAMP:${stamp}`,
+    `DTSTART:${start}`, 'DURATION:PT10M', 'RRULE:FREQ=DAILY',
+    'SUMMARY:🦤 Vokabeln mit Dodo wiederholen',
+    `DESCRIPTION:Deine fälligen Wörter warten! ${url}`, `URL:${url}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Dodo wartet auf dich!', 'TRIGGER:PT0M', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR',
+  ].join('\r\n');
+  download(new Blob([ics], { type: 'text/calendar' }), 'dodo-erinnerung.ics');
+  toast('Öffne die Datei und tippe auf „Hinzufügen“');
+});
+
+// ---------- Sicherung ----------
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$('#btn-export').addEventListener('click', () => {
+  download(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), `dodo-vokabeln-${dayKey()}.json`);
+});
+$('#file-import').addEventListener('change', async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data.words)) throw new Error();
+    const known = new Set(state.words.map((w) => w.en.toLowerCase()));
+    const fresh = data.words.filter((w) => w.en && w.de && !known.has(w.en.toLowerCase()));
+    state.words.push(...fresh);
+    save(); renderHome();
+    toast(`${fresh.length} Wörter importiert`);
+  } catch { toast('Diese Datei konnte ich nicht lesen'); }
+  e.target.value = '';
+});
+
+// ---------- Hilfen ----------
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !S) renderHome(); });
+
+renderDir();
+renderHome();
+save();

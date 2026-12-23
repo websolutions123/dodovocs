@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dodo Vokabeln</title>
+  <meta name="theme-color" content="#FFF8EE">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Dodo">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="app">
+    <!-- HOME -->
+    <section class="view active" id="view-home">
+      <header class="topbar">
+        <div class="brand">Dodo<span>Vokabeln</span></div>
+        <div class="pills">
+          <span class="pill streak" title="Tage in Folge">🔥 <b id="streak">0</b></span>
+          <span class="pill xp" title="Erfahrungspunkte">⭐ <b id="xp">0</b></span>
+        </div>
+      </header>
+
+      <div class="hero">
+        <div class="bubble" id="home-bubble">Hi! Ich bin Dodo.</div>
+        <div class="hero-dodo" id="home-dodo"></div>
+      </div>
+
+      <div class="card due-card">
+        <div>
+          <div class="due-num" id="due-count">0</div>
+          <div class="due-label">Wörter heute fällig</div>
+        </div>
+        <button class="btn primary big" id="btn-learn">Jetzt lernen</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b id="stat-total">0</b><span>Wörter</span></div>
+        <div class="stat"><b id="stat-new">0</b><span>neu</span></div>
+        <div class="stat"><b id="stat-known">0</b><span>sitzen</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Dein Wiederholungsplan</h2>
+        <p class="muted">Jede richtige Antwort schiebt ein Wort eine Stufe weiter, und es kommt erst später wieder. Bei einem Fehler fängt es wieder bei Stufe 1 an.</p>
+        <div class="plan" id="plan"></div>
+      </div>
+
+      <div class="card">
+        <h2>Erinnerung</h2>
+        <p class="muted">Dodo erinnert dich jeden Tag zur gleichen Uhrzeit. Dafür legt die App einen täglichen Termin mit Hinweis in deinem iPhone-Kalender an.</p>
+        <div class="row">
+          <input type="time" id="reminder-time" value="19:00" class="field small">
+          <button class="btn secondary" id="btn-ics">📅 In Kalender eintragen</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Sicherung</h2>
+        <p class="muted">Deine Wörter liegen nur auf diesem Gerät. Exportiere sie ab und zu als Sicherung.</p>
+        <div class="row">
+          <button class="btn ghost" id="btn-export">⬇️ Exportieren</button>
+          <label class="btn ghost">⬆️ Importieren<input type="file" id="file-import" accept="application/json" hidden></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADD -->
+    <section class="view" id="view-add">
+      <header class="topbar"><h1>Neues Wort</h1></header>
+
+      <div class="dir">
+        <span id="dir-from">Englisch</span>
+        <button class="swap" id="btn-swap" aria-label="Richtung tauschen">⇄</button>
+        <span id="dir-to">Deutsch</span>
+      </div>
+
+      <div class="card input-card">
+        <textarea id="in-source" rows="2" placeholder="Wort oder Ausdruck eingeben …" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+        <div class="input-actions">
+          <button class="icon-btn" id="btn-speak-src" aria-label="Vorlesen">🔊</button>
+          <button class="icon-btn mic" id="btn-mic" aria-label="Einsprechen">🎤</button>
+        </div>
+      </div>
+
+      <div class="card result-card" id="result-card">
+        <div class="result-head">
+          <span class="muted" id="result-label">Übersetzung</span>
+          <span class="loader" id="loader" hidden></span>
+        </div>
+        <input class="field result" id="in-target" placeholder="Übersetzung erscheint hier …" autocomplete="off">
+        <div class="chips" id="alts"></div>
+      </div>
+
+      <div class="card">
+        <h3>Wo hast du es gesehen oder gehört?</h3>
+        <div class="chips source-chips" id="source-chips"></div>
+        <input class="field" id="in-note" placeholder="z. B. Breaking Bad S2E3 oder ein Songtitel (optional)">
+      </div>
+
+      <button class="btn primary big full" id="btn-save" disabled>Zur Liste hinzufügen</button>
+    </section>
+
+    <!-- LIST -->
+    <section class="view" id="view-list">
+      <header class="topbar"><h1>Meine Wörter</h1><span class="pill" id="list-count">0</span></header>
+      <input class="field search" id="in-search" placeholder="🔍 Suchen …" autocomplete="off">
+      <ul class="wordlist" id="wordlist"></ul>
+      <div class="empty" id="list-empty" hidden></div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button class="tab active" data-view="home"><span>🏠</span>Start</button>
+    <button class="tab add" data-view="add"><span>＋</span>Hinzufügen</button>
+    <button class="tab" data-view="list"><span>📚</span>Liste</button>
+  </nav>
+
+  <!-- LEARN (Vollbild) -->
+  <section class="learn" id="learn" hidden>
+    <header class="learn-top">
+      <button class="close" id="btn-quit" aria-label="Beenden">✕</button>
+      <div class="progress"><div class="progress-bar" id="progress"></div></div>
+    </header>
+    <div class="exercise" id="exercise"></div>
+    <footer class="learn-foot" id="learn-foot">
+      <button class="btn primary big full" id="btn-check" disabled>Prüfen</button>
+    </footer>
+  </section>
+
+  <!-- Bearbeiten -->
+  <div class="sheet-backdrop" id="sheet" hidden>
+    <div class="sheet">
+      <h2>Wort bearbeiten</h2>
+      <label>Englisch<input class="field" id="ed-en"></label>
+      <label>Deutsch<input class="field" id="ed-de"></label>
+      <label>Notiz<input class="field" id="ed-note"></label>
+      <p class="muted" id="ed-info"></p>
+      <div class="row">
+        <button class="btn danger" id="ed-delete">Löschen</button>
+        <button class="btn ghost" id="ed-reset">Neu lernen</button>
+      </div>
+      <div class="row">
+        <button class="btn ghost" id="ed-cancel">Abbrechen</button>
+        <button class="btn primary" id="ed-save">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="dodo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
