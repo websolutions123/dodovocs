@@ -106,6 +106,7 @@ h3 { font-size: 16px; margin: 0 0 10px; font-weight: 800; }
 .btn:disabled { background: #E9E4DA; color: #A9A294; box-shadow: 0 5px 0 #D8D1C3; cursor: default; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .row > .btn { flex: 1; min-width: 0; }
+#btn-ics { white-space: normal; text-align: center; line-height: 1.2; padding-left: 12px; padding-right: 12px; }
 
 .field {
   width: 100%; border: 2px solid var(--line); background: #FFFDF9; border-radius: 14px; padding: 12px 14px;
