@@ -52,12 +52,27 @@ function relDue(w) {
 function show(view) {
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === view));
+  moveLens(true);
   window.scrollTo(0, 0);
   if (view === 'home') renderHome();
   if (view === 'list') renderList();
   if (view === 'add') setTimeout(() => $('#in-source').focus(), 50);
 }
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => show(t.dataset.view)));
+
+// Glaslinse unter den aktiven Tab schieben
+function moveLens(animate) {
+  const pill = $('.tab-pill'), lens = $('.tab-lens'), tab = pill.querySelector('.tab.active');
+  lens.style.opacity = tab ? 1 : 0;
+  if (!tab) return;
+  if (!animate) lens.style.transition = 'none';
+  lens.style.width = `${tab.offsetWidth}px`;
+  lens.style.transform = `translateX(${tab.offsetLeft}px)`;
+  if (!animate) { lens.offsetWidth; lens.style.transition = ''; }
+  else { pill.classList.remove('stretch'); pill.offsetWidth; pill.classList.add('stretch'); }
+}
+window.addEventListener('resize', () => moveLens(false));
+requestAnimationFrame(() => moveLens(false));
 
 function toast(msg) {
   const el = $('#toast');
