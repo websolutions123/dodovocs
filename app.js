@@ -75,12 +75,16 @@ function renderHome() {
   $('#stat-new').textContent = state.words.filter((w) => w.stage === 0).length;
   $('#stat-known').textContent = state.words.filter((w) => w.stage >= 5).length;
 
-  let mood = 'happy', msg;
-  if (!total) { msg = 'Hi, ich bin Dodo! Hast du heute ein neues Wort aufgeschnappt?'; mood = 'think'; }
-  else if (due) msg = due === 1 ? 'Ein Wort wartet auf dich. Das schaffst du in 30 Sekunden!' : `${due} Wörter warten auf dich. Los geht's!`;
-  else { msg = 'Alles erledigt für heute. Ich bin stolz auf dich!'; mood = 'joy'; }
+  let pose, msg;
+  const hour = new Date().getHours();
+  if (!total) { msg = 'Hi, ich bin Dodo! Hast du heute ein neues Wort aufgeschnappt?'; pose = 'welcome'; }
+  else if (due) {
+    msg = due === 1 ? 'Ein Wort wartet auf dich. Das schaffst du in 30 Sekunden!' : `${due} Wörter warten auf dich. Los geht's!`;
+    pose = currentStreak() >= 3 ? 'fire' : 'cards';
+  } else if (hour >= 22 || hour < 6) { msg = 'Alles erledigt. Gute Nacht, bis morgen!'; pose = 'sleep'; }
+  else { msg = 'Alles erledigt für heute. Ich bin stolz auf dich!'; pose = 'dance'; }
   $('#home-bubble').textContent = msg;
-  $('#home-dodo').innerHTML = dodoSVG(mood);
+  $('#home-dodo').innerHTML = dodoImg(pose);
 
   const btn = $('#btn-learn');
   btn.disabled = !due;
@@ -221,8 +225,9 @@ $('#btn-mic').addEventListener('click', () => {
     $('#in-source').dispatchEvent(new Event('input'));
   };
   rec.onerror = (e) => { if (e.error === 'not-allowed') toast('Bitte erlaube den Mikrofonzugriff.'); };
-  rec.onend = () => { $('#btn-mic').classList.remove('listening'); rec = null; };
+  rec.onend = () => { $('#btn-mic').classList.remove('listening'); $('#add-dodo').innerHTML = dodoImg('listen'); rec = null; };
   $('#btn-mic').classList.add('listening');
+  $('#add-dodo').innerHTML = dodoImg('sing');
   rec.start();
 });
 
@@ -240,8 +245,8 @@ function renderList() {
   const empty = $('#list-empty');
   empty.hidden = words.length > 0;
   empty.innerHTML = state.words.length
-    ? `${dodoSVG('think')}Nichts gefunden.`
-    : `${dodoSVG('happy')}Noch keine Wörter. Tipp unten auf ＋ und füg dein erstes hinzu!`;
+    ? `${dodoImg('think')}Nichts gefunden.`
+    : `${dodoImg('read')}Noch keine Wörter. Tipp unten auf ＋ und füg dein erstes hinzu!`;
 }
 $('#in-search').addEventListener('input', renderList);
 
@@ -309,18 +314,18 @@ function nextCard() {
   const foot = $('#learn-foot');
   foot.className = 'learn-foot';
   const ctx = w.note ? `<span class="context">${sourceIcon(w.source)} ${esc(w.note)}</span>` : '';
-  const prompt = (mood) => `<div class="ex-prompt">${dodoSVG(mood)}<div class="bubble"><div>${esc(ask)}${ctx}</div>
+  const prompt = (pose) => `<div class="ex-prompt">${dodoImg(pose)}<div class="bubble"><div>${esc(ask)}${ctx}</div>
     ${askLang === 'en' ? `<button class="say" data-say="${esc(ask)}" aria-label="Vorlesen">🔊</button>` : ''}</div></div>`;
 
   if (type === 'choice') {
     const pool = shuffle(state.words.filter((x) => x.id !== w.id)).slice(0, 3).map((x) => (toEn ? x.en : x.de));
     const opts = shuffle([answer, ...pool]);
     S.cur.opts = opts;
-    $('#exercise').innerHTML = `<p class="ex-title">${item.retry ? 'Noch mal: ' : ''}Was bedeutet das?</p>${prompt('happy')}
+    $('#exercise').innerHTML = `<p class="ex-title">${item.retry ? 'Noch mal: ' : ''}Was bedeutet das?</p>${prompt('think')}
       <div class="options">${opts.map((o, i) => `<button class="option" data-i="${i}"><kbd>${i + 1}</kbd>${esc(o)}</button>`).join('')}</div>`;
     footCheck(true);
   } else if (type === 'type') {
-    $('#exercise').innerHTML = `<p class="ex-title">Schreib es auf Englisch</p>${prompt('think')}
+    $('#exercise').innerHTML = `<p class="ex-title">Schreib es auf Englisch</p>${prompt('write')}
       <textarea class="field type-in" id="type-in" placeholder="Auf Englisch …" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>`;
     footCheck(true);
     const ta = $('#type-in');
@@ -328,7 +333,7 @@ function nextCard() {
     ta.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (ta.value.trim()) check(); } });
     setTimeout(() => ta.focus(), 100);
   } else {
-    $('#exercise').innerHTML = `<p class="ex-title">Weißt du es?</p>${prompt('think')}<div id="flip-slot"></div>`;
+    $('#exercise').innerHTML = `<p class="ex-title">Weißt du es?</p>${prompt('cards')}<div id="flip-slot"></div>`;
     foot.innerHTML = `<button class="btn primary big full" id="btn-reveal">Lösung zeigen</button>`;
     $('#btn-reveal').onclick = () => {
       $('#flip-slot').innerHTML = `<div class="flip-answer">${esc(answer)}</div>`;
@@ -434,7 +439,7 @@ function grade(ok, isFlip) {
     <div><b>${ok ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : 'Nicht ganz …'}</b>${sol}</div></div>
     <button class="btn ${ok ? 'green' : 'red'} big full" id="btn-next">Weiter</button>`;
   const prompt = $('#exercise .ex-prompt');
-  if (prompt) prompt.querySelector('svg').outerHTML = dodoSVG(ok ? 'joy' : 'sad');
+  if (prompt) prompt.querySelector('.dodo').outerHTML = dodoImg(!ok ? 'sad' : S.cur.typo ? 'shy' : dodoPick('thumbs', 'laugh', 'excited'), 'pop');
   $('#btn-next').onclick = nextCard;
   $('#btn-next').focus();
   if (!ok || S.cur.toEn) speak(S.cur.toEn ? S.cur.answer : w.en, 'en');
@@ -449,7 +454,8 @@ function finish() {
   state.xp += S.xp;
   save();
   const acc = Math.round((S.firstTry / S.total) * 100);
-  $('#exercise').innerHTML = `<div class="done">${dodoSVG('joy')}<h1>Einheit geschafft!</h1>
+  const pose = acc === 100 ? 'trophy' : state.streak >= 3 ? 'fire' : 'dance';
+  $('#exercise').innerHTML = `<div class="done">${dodoImg(pose, 'pop')}<h1>${acc === 100 ? 'Alles richtig!' : 'Einheit geschafft!'}</h1>
     <div class="done-stats">
       <div class="done-stat" style="border-color:var(--yellow)"><span style="background:var(--yellow)">XP</span><b>+${S.xp}</b></div>
       <div class="done-stat" style="border-color:var(--green)"><span style="background:var(--green)">Treffer</span><b>${acc}%</b></div>
@@ -558,5 +564,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.ser
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !S) renderHome(); });
 
 renderDir();
+$('#add-dodo').innerHTML = dodoImg('listen');
+$('#plan-dodo').innerHTML = dodoImg('check');
 renderHome();
 save();

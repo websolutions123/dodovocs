@@ -45,7 +45,7 @@ h3 { font-size: 16px; margin: 0 0 10px; font-weight: 800; }
 
 /* Hero */
 .hero { display: flex; align-items: flex-end; justify-content: center; gap: 4px; margin: 4px 0 6px; min-height: 190px; }
-.hero-dodo { width: 170px; flex-shrink: 0; }
+.hero-dodo { width: 158px; flex-shrink: 0; }
 .bubble {
   position: relative; background: var(--card); border: 2px solid var(--line); border-radius: 20px;
   padding: 14px 16px; font-weight: 700; font-size: 16px; line-height: 1.35; max-width: 210px; margin-bottom: 92px;
@@ -57,19 +57,15 @@ h3 { font-size: 16px; margin: 0 0 10px; font-weight: 800; }
 }
 
 /* Dodo-Animationen */
-.dodo { width: 100%; height: auto; display: block; overflow: visible; }
-.dodo .dodo-body { animation: bob 2.6s ease-in-out infinite; transform-origin: 100px 190px; }
-.dodo .wing { transform-origin: 92px 116px; animation: wingIdle 2.6s ease-in-out infinite; }
-.dodo.joy .dodo-body { animation: hop .55s ease-in-out infinite alternate; }
-.dodo.joy .wing { animation: flap .18s ease-in-out infinite alternate; }
-.dodo.sad .dodo-body { animation: sway 3s ease-in-out infinite; }
-.dodo .sparkles { animation: twinkle 1s ease-in-out infinite alternate; transform-origin: center; }
-@keyframes bob { 50% { transform: translateY(-4px) scaleY(1.01); } }
-@keyframes wingIdle { 50% { transform: rotate(-6deg); } }
-@keyframes hop { to { transform: translateY(-12px); } }
-@keyframes flap { from { transform: rotate(8deg); } to { transform: rotate(-38deg); } }
-@keyframes sway { 50% { transform: rotate(-3deg) translateY(2px); } }
-@keyframes twinkle { to { opacity: .35; transform: scale(.92); } }
+.dodo { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  animation: bob 2.8s ease-in-out infinite; transform-origin: 50% 100%; filter: drop-shadow(0 6px 0 rgba(30,36,51,.06)); }
+.dodo.pop { animation: pop .45s cubic-bezier(.2,1.6,.4,1) both, bob 2.8s ease-in-out .45s infinite; }
+@keyframes bob { 50% { transform: translateY(-5px) rotate(-1deg); } }
+@keyframes pop { from { transform: scale(.6) translateY(20px); opacity: 0; } }
+.mini-dodo { width: 64px; flex-shrink: 0; margin: -10px 0 -14px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px 0 6px; }
+.card-head h2 { margin: 0; }
+.card-head .mini-dodo { margin: 0; width: 58px; }
 
 /* Karten */
 .card { background: var(--card); border: 2px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; }
@@ -172,7 +168,7 @@ h3 { font-size: 16px; margin: 0 0 10px; font-weight: 800; }
 .lvl-dots i { width: 7px; height: 7px; border-radius: 50%; background: #E9E4DA; }
 .lvl-dots i.on { background: var(--green); }
 .empty { text-align: center; padding: 20px; color: var(--muted); font-weight: 700; }
-.empty .dodo { width: 140px; margin: 0 auto 8px; }
+.empty .dodo { width: 150px; margin: 0 auto 8px; }
 
 /* Tableiste */
 .tabbar {
@@ -202,7 +198,7 @@ h3 { font-size: 16px; margin: 0 0 10px; font-weight: 800; }
 .exercise { flex: 1; overflow-y: auto; max-width: 560px; width: 100%; margin: 0 auto; padding: 20px 0; }
 .ex-title { font-size: 22px; font-weight: 900; margin: 0 0 16px; }
 .ex-prompt { display: flex; align-items: flex-end; gap: 6px; margin-bottom: 22px; }
-.ex-prompt .dodo { width: 110px; flex-shrink: 0; }
+.ex-prompt .dodo { width: 108px; flex-shrink: 0; }
 .ex-prompt .bubble { margin-bottom: 40px; font-size: 22px; font-weight: 900; max-width: none; flex: 1; display: flex; align-items: center; gap: 10px; justify-content: space-between; }
 .ex-prompt .bubble::after { left: -11px; right: auto; transform: rotate(135deg) skew(10deg, 10deg); }
 .ex-prompt .context { display: block; font-size: 13px; color: var(--muted); font-weight: 700; margin-top: 4px; }
@@ -234,7 +230,7 @@ h3 { font-size: 16px; margin: 0 0 10px; font-weight: 800; }
 
 /* Abschluss */
 .done { text-align: center; padding-top: 10px; }
-.done .dodo { width: 200px; margin: 0 auto; }
+.done .dodo { width: 190px; margin: 0 auto; }
 .done h1 { color: var(--primary); margin: 8px 0 18px; }
 .done-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .done-stat { border-radius: 16px; border: 2px solid; overflow: hidden; font-weight: 900; }

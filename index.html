@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Dodo">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -46,7 +46,7 @@
       </div>
 
       <div class="card">
-        <h2>Dein Wiederholungsplan</h2>
+        <div class="card-head"><h2>Dein Wiederholungsplan</h2><div class="mini-dodo" id="plan-dodo"></div></div>
         <p class="muted">Jede richtige Antwort schiebt ein Wort eine Stufe weiter, und es kommt erst später wieder. Bei einem Fehler fängt es wieder bei Stufe 1 an.</p>
         <div class="plan" id="plan"></div>
       </div>
@@ -72,7 +72,7 @@
 
     <!-- ADD -->
     <section class="view" id="view-add">
-      <header class="topbar"><h1>Neues Wort</h1></header>
+      <header class="topbar"><h1>Neues Wort</h1><div class="mini-dodo" id="add-dodo"></div></header>
 
       <div class="dir">
         <span id="dir-from">Englisch</span>

@@ -138,7 +138,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# Die Web-App liegt eine Ebene über ios/ und ist die einzige Quelle.\nset -e\nWEB=\"${SRCROOT}/..\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Web\"\nrm -rf \"$DEST\"\nmkdir -p \"$DEST/icons\"\ncp \"$WEB/index.html\" \"$WEB/app.js\" \"$WEB/styles.css\" \"$WEB/dodo.js\" \"$WEB/manifest.webmanifest\" \"$DEST/\"\ncp \"$WEB\"/icons/* \"$DEST/icons/\"\n";
+			shellScript = "# Die Web-App liegt eine Ebene über ios/ und ist die einzige Quelle.\nset -e\nWEB=\"${SRCROOT}/..\"\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Web\"\nrm -rf \"$DEST\"\nmkdir -p \"$DEST/icons\"\ncp \"$WEB/index.html\" \"$WEB/app.js\" \"$WEB/styles.css\" \"$WEB/dodo.js\" \"$WEB/manifest.webmanifest\" \"$DEST/\"\ncp \"$WEB\"/icons/* \"$DEST/icons/\"\ncp -R \"$WEB/img\" \"$DEST/\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
