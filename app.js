@@ -2,6 +2,8 @@
 const $ = (s) => document.querySelector(s);
 const STORE = 'dodo-vokabeln-v1';
 const DAY = 86400000;
+// Läuft die Seite in der iPhone-App (Xcode-Projekt in ios/)? Dann gibt es eine Brücke zur nativen Seite.
+const NATIVE = window.webkit?.messageHandlers?.dodo || null;
 
 // Wiederholungsplan (Leitner-System): Stufe → Tage bis zur nächsten Abfrage
 const INTERVALS = [0, 1, 3, 7, 14, 30, 90];
@@ -25,6 +27,7 @@ function save() {
   localStorage.setItem(STORE, JSON.stringify(state));
   const due = dueWords().length;
   if ('setAppBadge' in navigator) (due ? navigator.setAppBadge(due) : navigator.clearAppBadge()).catch(() => {});
+  if (NATIVE) scheduleNative();
 }
 
 // ---------- Datum ----------
@@ -471,9 +474,41 @@ function confetti() {
   }
 }
 
-// ---------- Erinnerung (Kalender) ----------
+// ---------- Erinnerung ----------
 $('#reminder-time').addEventListener('change', (e) => { state.reminder = e.target.value; save(); });
+
+// In der iPhone-App: echte Mitteilungen. Für jeden der nächsten 30 Tage plant iOS eine Erinnerung
+// zur gewählten Uhrzeit, mit der Zahl der dann fälligen Wörter. Tage ohne fällige Wörter bleiben still.
+function scheduleNative() {
+  clearTimeout(scheduleNative.t);
+  scheduleNative.t = setTimeout(() => {
+    const [h, m] = (state.reminder || '19:00').split(':').map(Number);
+    const items = [];
+    for (let d = 0; d < 30; d++) {
+      const at = new Date(startOfDay() + d * DAY + DAY / 2);
+      at.setHours(h, m, 0, 0);
+      const t = at.getTime();
+      items.push({ at: t, count: state.words.filter((w) => w.due <= t).length });
+    }
+    NATIVE.postMessage({ type: 'schedule', items, badge: dueWords().length });
+  }, 300);
+}
+window.dodoNativePermission = (granted, fromRequest) => {
+  const b = $('#btn-ics');
+  b.textContent = granted ? '🔔 Erinnerungen aktiv' : '🔔 Erinnerungen aktivieren';
+  b.classList.toggle('secondary', !granted);
+  b.classList.toggle('ghost', granted);
+  if (granted) { scheduleNative(); if (fromRequest) toast('Dodo meldet sich, wenn Wörter fällig sind'); }
+  else if (fromRequest) toast('Bitte erlaube Mitteilungen unter Einstellungen → Dodo');
+};
+if (NATIVE) {
+  $('#reminder-text').textContent = 'Dodo schickt dir zur gewählten Uhrzeit eine Mitteilung, sobald Wörter fällig sind. Die Zahl am App-Icon zeigt, wie viele es gerade sind.';
+  $('#btn-ics').textContent = '🔔 Erinnerungen aktivieren';
+  NATIVE.postMessage({ type: 'checkPermission' });
+}
+
 $('#btn-ics').addEventListener('click', () => {
+  if (NATIVE) { NATIVE.postMessage({ type: 'requestPermission' }); return; }
   const [h, m] = (state.reminder || '19:00').split(':');
   const d = new Date(); const pad = (n) => String(n).padStart(2, '0');
   const start = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(h)}${pad(m)}00`;
@@ -488,18 +523,19 @@ $('#btn-ics').addEventListener('click', () => {
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Dodo wartet auf dich!', 'TRIGGER:PT0M', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR',
   ].join('\r\n');
-  download(new Blob([ics], { type: 'text/calendar' }), 'dodo-erinnerung.ics');
+  download(ics, 'text/calendar', 'dodo-erinnerung.ics');
   toast('Öffne die Datei und tippe auf „Hinzufügen“');
 });
 
 // ---------- Sicherung ----------
-function download(blob, name) {
+function download(text, type, name) {
+  if (NATIVE) { NATIVE.postMessage({ type: 'share', name, text }); return; } // iOS-Teilen-Menü
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 $('#btn-export').addEventListener('click', () => {
-  download(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), `dodo-vokabeln-${dayKey()}.json`);
+  download(JSON.stringify(state, null, 2), 'application/json', `dodo-vokabeln-${dayKey()}.json`);
 });
 $('#file-import').addEventListener('change', async (e) => {
   const file = e.target.files[0]; if (!file) return;
