@@ -12,10 +12,12 @@ const STAGE_COLOR = ['#B8B0A0', '#FF7A7A', '#FF9F43', '#FFC94A', '#7BD88F', '#3C
 const MAX_STAGE = INTERVALS.length - 1;
 const SESSION_SIZE = 15;
 const SOURCES = [
-  ['film', '🎬', 'Film/Serie'], ['music', '🎵', 'Musik'], ['book', '📖', 'Buch'],
-  ['news', '📰', 'Artikel'], ['talk', '💬', 'Gespräch'], ['other', '✨', 'Sonstiges'],
+  ['film', 'film', 'Film/Serie'], ['music', 'music', 'Musik'], ['book', 'book', 'Buch'],
+  ['news', 'news', 'Artikel'], ['talk', 'chat', 'Gespräch'], ['other', 'sparkle', 'Sonstiges'],
 ];
-const sourceIcon = (k) => (SOURCES.find((s) => s[0] === k) || SOURCES[5])[1];
+// Icon aus dem SVG-Sprite in index.html
+const ic = (name) => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const sourceIcon = (k) => ic((SOURCES.find((s) => s[0] === k) || SOURCES[5])[1]);
 
 // ---------- Speicher ----------
 let state = load();
@@ -101,9 +103,16 @@ function renderHome() {
   $('#home-bubble').textContent = msg;
   $('#home-dodo').innerHTML = dodoImg(pose);
 
-  const btn = $('#btn-learn');
-  btn.disabled = !due;
-  btn.textContent = due ? 'Jetzt lernen' : 'Fertig ✓';
+  $('#today').classList.toggle('all-done', total > 0 && !due);
+  const allDone = total > 0 && !due;
+  $('#today-label').textContent = !total ? 'Los geht\'s' : allDone ? 'Heute' : 'Heute fällig';
+  $('#due-count').innerHTML = allDone ? ic('check') : due;
+  $('#due-unit').textContent = allDone ? 'alles erledigt' : due === 1 ? 'Wort' : 'Wörter';
+  const pct = total ? Math.round((state.words.reduce((s, w) => s + w.stage, 0) / (total * MAX_STAGE)) * 100) : 0;
+  $('#ring-pct').textContent = `${pct}%`;
+  $('#ring-bar').style.strokeDashoffset = 163.4 * (1 - pct / 100);
+  $('#btn-learn').innerHTML = due ? `${ic('play')}<span>Jetzt lernen</span>`
+    : `${ic('plus')}<span>${total ? 'Neues Wort' : 'Erstes Wort hinzufügen'}</span>`;
 
   $('#plan').innerHTML = INTERVALS.map((_, i) => {
     const n = state.words.filter((w) => w.stage === i).length;
@@ -113,7 +122,7 @@ function renderHome() {
   }).join('');
   $('#reminder-time').value = state.reminder;
 }
-$('#btn-learn').addEventListener('click', startSession);
+$('#btn-learn').addEventListener('click', () => (dueWords().length ? startSession() : show('add')));
 
 // ---------- Übersetzen ----------
 let dir = { from: 'en', to: 'de' };
@@ -193,7 +202,7 @@ $('#alts').addEventListener('click', (e) => {
 $('#in-target').addEventListener('input', updateSaveBtn);
 function updateSaveBtn() { $('#btn-save').disabled = !($('#in-source').value.trim() && $('#in-target').value.trim()); }
 
-$('#source-chips').innerHTML = SOURCES.map(([k, i, l]) => `<button class="chip ${k === source ? 'on' : ''}" data-k="${k}">${i} ${l}</button>`).join('');
+$('#source-chips').innerHTML = SOURCES.map(([k, i, l]) => `<button class="chip ${k === source ? 'on' : ''}" data-k="${k}">${ic(i)}${l}</button>`).join('');
 $('#source-chips').addEventListener('click', (e) => {
   const c = e.target.closest('.chip'); if (!c) return;
   source = c.dataset.k;
@@ -212,7 +221,7 @@ $('#btn-save').addEventListener('click', () => {
   save();
   $('#in-source').value = ''; $('#in-target').value = ''; $('#in-note').value = ''; $('#alts').innerHTML = '';
   updateSaveBtn();
-  toast(`🦤 „${en}“ gespeichert!`);
+  toast(`„${en}“ gespeichert!`);
   $('#in-source').focus();
 });
 
@@ -229,7 +238,7 @@ $('#btn-speak-src').addEventListener('click', () => speak($('#in-source').value,
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 $('#btn-mic').addEventListener('click', () => {
-  if (!Recognition) { toast('Tipp: Nutze das 🎤 auf deiner iPhone-Tastatur zum Diktieren.'); $('#in-source').focus(); return; }
+  if (!Recognition) { toast('Tipp: Nutze das Mikrofon auf deiner iPhone-Tastatur zum Diktieren.'); $('#in-source').focus(); return; }
   if (rec) { rec.stop(); return; }
   rec = new Recognition();
   rec.lang = SPEECH_LANG[dir.from];
@@ -330,7 +339,7 @@ function nextCard() {
   foot.className = 'learn-foot';
   const ctx = w.note ? `<span class="context">${sourceIcon(w.source)} ${esc(w.note)}</span>` : '';
   const prompt = (pose) => `<div class="ex-prompt">${dodoImg(pose)}<div class="bubble"><div>${esc(ask)}${ctx}</div>
-    ${askLang === 'en' ? `<button class="say" data-say="${esc(ask)}" aria-label="Vorlesen">🔊</button>` : ''}</div></div>`;
+    ${askLang === 'en' ? `<button class="say" data-say="${esc(ask)}" aria-label="Vorlesen">${ic('speaker')}</button>` : ''}</div></div>`;
 
   if (type === 'choice') {
     const pool = shuffle(state.words.filter((x) => x.id !== w.id)).slice(0, 3).map((x) => (toEn ? x.en : x.de));
@@ -450,7 +459,7 @@ function grade(ok, isFlip) {
   const foot = $('#learn-foot');
   foot.className = `learn-foot ${ok ? 'ok' : 'bad'}`;
   const sol = ok && !S.cur.typo ? '' : `<div class="sol">${S.cur.typo ? 'Kleiner Tippfehler. Richtig ist: ' : 'Richtig: '}${esc(S.cur.answer)}</div>`;
-  foot.innerHTML = `<div class="feedback"><div class="badge">${ok ? '✓' : '✕'}</div>
+  foot.innerHTML = `<div class="feedback"><div class="badge">${ic(ok ? 'check' : 'close')}</div>
     <div><b>${ok ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : 'Nicht ganz …'}</b>${sol}</div></div>
     <button class="btn ${ok ? 'green' : 'red'} big full" id="btn-next">Weiter</button>`;
   const prompt = $('#exercise .ex-prompt');
@@ -474,7 +483,7 @@ function finish() {
     <div class="done-stats">
       <div class="done-stat" style="border-color:var(--yellow)"><span style="background:var(--yellow)">XP</span><b>+${S.xp}</b></div>
       <div class="done-stat" style="border-color:var(--green)"><span style="background:var(--green)">Treffer</span><b>${acc}%</b></div>
-      <div class="done-stat" style="border-color:#FF7A2F"><span style="background:#FF7A2F">Serie</span><b>🔥 ${state.streak}</b></div>
+      <div class="done-stat" style="border-color:#FF7A2F"><span style="background:#FF7A2F">Serie</span><b>${ic('flame')} ${state.streak}</b></div>
     </div></div>`;
   $('#learn-foot').className = 'learn-foot';
   $('#learn-foot').innerHTML = `<button class="btn primary big full" id="btn-finish">Weiter</button>`;
@@ -516,7 +525,7 @@ function scheduleNative() {
 }
 window.dodoNativePermission = (granted, fromRequest) => {
   const b = $('#btn-ics');
-  b.textContent = granted ? '🔔 Erinnerungen aktiv' : '🔔 Erinnerungen aktivieren';
+  b.innerHTML = `${ic(granted ? 'check' : 'bell')}<span>${granted ? 'Erinnerungen aktiv' : 'Erinnerungen aktivieren'}</span>`;
   b.classList.toggle('secondary', !granted);
   b.classList.toggle('ghost', granted);
   if (granted) { scheduleNative(); if (fromRequest) toast('Dodo meldet sich, wenn Wörter fällig sind'); }
@@ -524,7 +533,7 @@ window.dodoNativePermission = (granted, fromRequest) => {
 };
 if (NATIVE) {
   $('#reminder-text').textContent = 'Dodo schickt dir zur gewählten Uhrzeit eine Mitteilung, sobald Wörter fällig sind. Die Zahl am App-Icon zeigt, wie viele es gerade sind.';
-  $('#btn-ics').textContent = '🔔 Erinnerungen aktivieren';
+  $('#btn-ics').innerHTML = `${ic('bell')}<span>Erinnerungen aktivieren</span>`;
   NATIVE.postMessage({ type: 'checkPermission' });
 }
 
@@ -539,7 +548,7 @@ $('#btn-ics').addEventListener('click', () => {
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dodo Vokabeln//DE', 'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT', `UID:dodo-vokabeln-reminder-${Date.now()}`, `DTSTAMP:${stamp}`,
     `DTSTART:${start}`, 'DURATION:PT10M', 'RRULE:FREQ=DAILY',
-    'SUMMARY:🦤 Vokabeln mit Dodo wiederholen',
+    'SUMMARY:Vokabeln mit Dodo wiederholen',
     `DESCRIPTION:Deine fälligen Wörter warten! ${url}`, `URL:${url}`,
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Dodo wartet auf dich!', 'TRIGGER:PT0M', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR',

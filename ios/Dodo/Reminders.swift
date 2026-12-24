@@ -31,7 +31,7 @@ enum Reminders {
                 guard date > Date() else { continue }
 
                 let content = UNMutableNotificationContent()
-                content.title = "Dodo wartet auf dich 🦤"
+                content.title = "Dodo wartet auf dich"
                 content.body = count == 1
                     ? "1 Wort ist fällig. Das schaffst du in 30 Sekunden!"
                     : "\(count) Wörter sind fällig. Los geht's!"
