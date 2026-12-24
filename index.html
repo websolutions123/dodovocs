@@ -173,6 +173,24 @@
   </section>
 
   <!-- Bearbeiten -->
+  <!-- Gespeichert-Bildschirm -->
+  <div class="saved-backdrop" id="saved" hidden>
+    <div class="saved-card" role="dialog" aria-modal="true" aria-labelledby="saved-title">
+      <div class="saved-dodo"><div id="saved-dodo"></div><span class="saved-check"><svg class="ic"><use href="#i-check"/></svg></span></div>
+      <h2 id="saved-title">Gespeichert!</h2>
+      <div class="saved-word">
+        <div class="saved-en"><span id="saved-en"></span><button class="say" id="saved-say" aria-label="Vorlesen"><svg class="ic"><use href="#i-speaker"/></svg></button></div>
+        <div class="saved-de" id="saved-de"></div>
+        <div class="saved-src" id="saved-src"></div>
+      </div>
+      <p class="saved-info" id="saved-info"></p>
+      <div class="saved-actions">
+        <button class="btn primary big full" id="saved-more"><svg class="ic"><use href="#i-plus"/></svg>Noch ein Wort</button>
+        <button class="btn ghost full" id="saved-learn"><svg class="ic"><use href="#i-play"/></svg>Jetzt üben</button>
+      </div>
+    </div>
+  </div>
+
   <div class="sheet-backdrop" id="sheet" hidden>
     <div class="sheet">
       <h2>Wort bearbeiten</h2>

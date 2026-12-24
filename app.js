@@ -219,11 +219,40 @@ $('#btn-save').addEventListener('click', () => {
     stage: 0, due: Date.now(), created: Date.now(), reviews: 0, correct: 0,
   });
   save();
+  const note = $('#in-note').value.trim();
   $('#in-source').value = ''; $('#in-target').value = ''; $('#in-note').value = ''; $('#alts').innerHTML = '';
   updateSaveBtn();
-  toast(`„${en}“ gespeichert!`);
-  $('#in-source').focus();
+  showSaved(en, de, source, note);
 });
+
+// ---------- Gespeichert-Bildschirm ----------
+const MILESTONES = { 1: 'Dein erstes Wort! So fängt jeder Wortschatz an.', 10: '10 Wörter gesammelt. Stark!', 25: '25 Wörter! Du bist richtig dran.', 50: '50 Wörter! Dodo ist beeindruckt.', 100: '100 Wörter! Das ist ein echter Wortschatz.' };
+function showSaved(en, de, src, note) {
+  document.activeElement?.blur();
+  const n = state.words.length;
+  const [, icon, label] = SOURCES.find((s) => s[0] === src) || SOURCES[5];
+  $('#saved-dodo').innerHTML = dodoImg(MILESTONES[n] ? 'trophy' : dodoPick('thumbs', 'excited', 'laugh'), 'pop');
+  $('#saved-title').textContent = MILESTONES[n] ? 'Meilenstein!' : 'Gespeichert!';
+  $('#saved-en').textContent = en;
+  $('#saved-de').textContent = de;
+  $('#saved-src').innerHTML = `${ic(icon)}${esc(note || label)}`;
+  $('#saved-info').textContent = MILESTONES[n]
+    || `Wort Nr. ${n} in deiner Liste. Es kommt in deiner nächsten Lerneinheit dran.`;
+  $('#saved-say').onclick = () => speak(en, 'en');
+  $('#saved').hidden = false;
+  requestAnimationFrame(() => $('#saved').classList.add('open'));
+  if (MILESTONES[n]) confetti();
+  $('#saved-more').focus({ preventScroll: true });
+}
+function hideSaved(next) {
+  const el = $('#saved');
+  el.classList.remove('open');
+  setTimeout(() => { el.hidden = true; next?.(); }, 220);
+}
+$('#saved-more').addEventListener('click', () => hideSaved(() => $('#in-source').focus()));
+$('#saved-learn').addEventListener('click', () => hideSaved(startSession));
+$('#saved').addEventListener('click', (e) => { if (e.target.id === 'saved') hideSaved(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#saved').hidden) hideSaved(); });
 
 // ---------- Sprache: Vorlesen & Einsprechen ----------
 function speak(text, lang = 'en') {
