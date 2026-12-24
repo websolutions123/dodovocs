@@ -236,8 +236,9 @@ function showSaved(en, de, src, note) {
   $('#saved-en').textContent = en;
   $('#saved-de').textContent = de;
   $('#saved-src').innerHTML = `${ic(icon)}${esc(note || label)}`;
-  $('#saved-info').textContent = MILESTONES[n]
-    || `Wort Nr. ${n} in deiner Liste. Es kommt in deiner nächsten Lerneinheit dran.`;
+  $('#saved-info').textContent = MILESTONES[n] || dodoPick('Ab in deine Sammlung!', 'Wieder ein Wort mehr. Weiter so!', 'Gut aufgepasst!');
+  $('#saved-when').textContent = 'Heute';
+  $('#saved-count').textContent = `${n} ${n === 1 ? 'Wort' : 'Wörter'}`;
   $('#saved-say').onclick = () => speak(en, 'en');
   $('#saved').hidden = false;
   requestAnimationFrame(() => $('#saved').classList.add('open'));
@@ -247,11 +248,11 @@ function showSaved(en, de, src, note) {
 function hideSaved(next) {
   const el = $('#saved');
   el.classList.remove('open');
-  setTimeout(() => { el.hidden = true; next?.(); }, 220);
+  setTimeout(() => { el.hidden = true; next?.(); }, 300);
 }
 $('#saved-more').addEventListener('click', () => hideSaved(() => $('#in-source').focus()));
 $('#saved-learn').addEventListener('click', () => hideSaved(startSession));
-$('#saved').addEventListener('click', (e) => { if (e.target.id === 'saved') hideSaved(); });
+$('#saved-close').addEventListener('click', () => hideSaved());
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#saved').hidden) hideSaved(); });
 
 // ---------- Sprache: Vorlesen & Einsprechen ----------
