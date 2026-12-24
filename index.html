@@ -18,10 +18,10 @@
 <div class="splash" id="splash" aria-hidden="true">
   <div class="splash-stage">
     <div class="splash-shadow"></div>
-    <div class="splash-flip">
+    <div class="splash-jump"><div class="splash-spin"><div class="splash-squash">
       <img class="splash-a" src="img/dodo/wave.webp" alt="" draggable="false">
       <img class="splash-b" src="img/dodo/dance.webp" alt="" draggable="false">
-    </div>
+    </div></div></div>
   </div>
   <div class="splash-title">Dodo<small>Vokabeln</small></div>
 </div>
@@ -33,7 +33,7 @@
     if (started) return; started = true;
     s.classList.add('go');
     var quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(hide, quick ? 700 : 2600);
+    setTimeout(hide, quick ? 700 : 2800);
   }
   if (img.complete) go(); else { img.addEventListener('load', go); img.addEventListener('error', go); setTimeout(go, 1200); }
   s.addEventListener('click', hide);

@@ -419,48 +419,71 @@ h3 { font-size: 16px; margin: 0 0 10px; font-weight: 800; }
 .link-btn { display: block; margin: 14px auto 0; border: 0; background: none; color: var(--primary); font-weight: 800; font-size: 14px; cursor: pointer; padding: 4px 8px; }
 .link-btn[hidden] { display: none; }
 
-/* ---------- Ladebildschirm: Dodo macht einen Backflip ---------- */
+/* ---------- Ladebildschirm: Dodo macht einen Backflip ----------
+   Drei Ebenen, jede mit eigener Kurve: Sprung (hoch bremsen, runter beschleunigen),
+   Drehung (weich an- und auslaufend) und Stauchen beim Absprung und Landen. */
 .splash {
   position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 18px;
   background: radial-gradient(circle at 50% 42%, #C9F7EC 0%, #9BEBDA 55%, #7FDCC8 100%);
-  transition: opacity .4s ease, transform .4s ease; cursor: pointer;
+  transition: opacity .45s ease, transform .45s ease; cursor: pointer;
 }
-.splash.out { opacity: 0; transform: scale(1.06); pointer-events: none; }
+.splash.out { opacity: 0; transform: scale(1.05); pointer-events: none; }
 .splash-stage { position: relative; width: 170px; height: 200px; margin-top: 40px; }
-.splash-flip { position: absolute; inset: 0; transform-origin: 50% 55%; }
-.splash-flip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.splash-jump, .splash-spin, .splash-squash { position: absolute; inset: 0; will-change: transform; }
+.splash-spin { transform-origin: 50% 52%; }
+.splash-squash { transform-origin: 50% 100%; }
+.splash-squash img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .splash-b { opacity: 0; }
 .splash-shadow {
   position: absolute; left: 50%; bottom: -6px; width: 120px; height: 18px; margin-left: -60px; border-radius: 50%;
-  background: rgba(20, 70, 60, .22); filter: blur(2px);
+  background: rgba(20, 70, 60, .22); filter: blur(2px); will-change: transform, opacity;
 }
 .splash-title { font-size: 34px; font-weight: 900; color: #1E2433; letter-spacing: -.5px; text-align: center; line-height: 1; opacity: 0; }
 .splash-title small { display: block; font-size: 14px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #2E7F70; margin-top: 6px; }
-.splash.go .splash-flip { animation: dodoBackflip 1.5s cubic-bezier(.3,.1,.3,1) .15s both; }
-.splash.go .splash-shadow { animation: dodoShadow 1.5s cubic-bezier(.3,.1,.3,1) .15s both; }
-.splash.go .splash-a { animation: dodoSwapOut .01s linear 1.45s both; }
-.splash.go .splash-b { animation: dodoSwapIn .01s linear 1.45s both; }
-.splash.go .splash-title { animation: splashTitle .5s cubic-bezier(.2,1.4,.4,1) 1.5s both; }
-@keyframes dodoBackflip {
-  0%   { transform: translateY(0) rotate(0) scale(1, 1); }
-  14%  { transform: translateY(10px) rotate(0) scale(1.14, .8); }
-  24%  { transform: translateY(-60px) rotate(-20deg) scale(.9, 1.12); }
-  52%  { transform: translateY(-185px) rotate(-190deg) scale(1, 1); }
-  76%  { transform: translateY(-30px) rotate(-345deg) scale(1, 1); }
-  82%  { transform: translateY(0) rotate(-360deg) scale(1.16, .82); }
-  91%  { transform: translateY(-6px) rotate(-360deg) scale(.96, 1.06); }
-  100% { transform: translateY(0) rotate(-360deg) scale(1, 1); }
+
+.splash.go .splash-jump   { animation: dodoJump 1.8s linear .15s both; }
+.splash.go .splash-spin   { animation: dodoSpin 1.8s linear .15s both; }
+.splash.go .splash-squash { animation: dodoSquash 1.8s linear .15s both; }
+.splash.go .splash-shadow { animation: dodoShadow 1.8s linear .15s both; }
+.splash.go .splash-a { animation: dodoFadeOut .22s ease 1.52s both; }
+.splash.go .splash-b { animation: dodoFadeIn .22s ease 1.52s both; }
+.splash.go .splash-title { animation: splashTitle .6s cubic-bezier(.2,1.3,.4,1) 1.6s both; }
+
+/* Flugphase 22 % bis 76 %: hoch mit Abbremsen, runter mit Beschleunigen, wie bei echter Schwerkraft */
+@keyframes dodoJump {
+  0%, 22% { transform: translateY(0); animation-timing-function: cubic-bezier(.25,.6,.4,1); }
+  49%     { transform: translateY(-190px); animation-timing-function: cubic-bezier(.6,0,.75,.4); }
+  76%, 100% { transform: translateY(0); }
+}
+@keyframes dodoSpin {
+  0%   { transform: rotate(0); animation-timing-function: ease-in-out; }
+  16%  { transform: rotate(5deg); animation-timing-function: cubic-bezier(.45,0,.3,1); }
+  76%  { transform: rotate(-360deg); animation-timing-function: ease-out; }
+  100% { transform: rotate(-360deg); }
+}
+@keyframes dodoSquash {
+  0%   { transform: scale(1, 1); animation-timing-function: ease-in-out; }
+  18%  { transform: scale(1.12, .86); animation-timing-function: cubic-bezier(.3,0,.2,1); }
+  27%  { transform: scale(.94, 1.08); animation-timing-function: ease-out; }
+  38%  { transform: scale(1, 1); }
+  72%  { transform: scale(1, 1); animation-timing-function: ease-out; }
+  80%  { transform: scale(1.13, .87); animation-timing-function: ease-in-out; }
+  89%  { transform: scale(.97, 1.04); animation-timing-function: ease-in-out; }
+  100% { transform: scale(1, 1); }
 }
 @keyframes dodoShadow {
-  0%, 14% { transform: scale(1.1); opacity: 1; }
-  52%     { transform: scale(.45); opacity: .35; }
-  82%     { transform: scale(1.2); opacity: 1; }
-  100%    { transform: scale(1); opacity: 1; }
+  0%   { transform: scale(1); opacity: 1; animation-timing-function: ease-in-out; }
+  18%  { transform: scale(1.12); opacity: 1; }
+  22%  { transform: scale(1.1); opacity: 1; animation-timing-function: cubic-bezier(.25,.6,.4,1); }
+  49%  { transform: scale(.45); opacity: .3; animation-timing-function: cubic-bezier(.6,0,.75,.4); }
+  76%  { transform: scale(1); opacity: 1; animation-timing-function: ease-out; }
+  80%  { transform: scale(1.15); opacity: 1; animation-timing-function: ease-in-out; }
+  100% { transform: scale(1); opacity: 1; }
 }
-@keyframes dodoSwapOut { to { opacity: 0; } }
-@keyframes dodoSwapIn  { to { opacity: 1; } }
-@keyframes splashTitle { from { opacity: 0; transform: translateY(14px) scale(.8); } to { opacity: 1; transform: none; } }
+@keyframes dodoFadeOut { to { opacity: 0; } }
+@keyframes dodoFadeIn  { to { opacity: 1; } }
+@keyframes splashTitle { from { opacity: 0; transform: translateY(14px) scale(.85); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .splash.go .splash-flip, .splash.go .splash-shadow { animation: none; }
-  .splash.go .splash-title { animation: dodoSwapIn .01s linear both; }
+  .splash.go .splash-jump, .splash.go .splash-spin, .splash.go .splash-squash, .splash.go .splash-shadow { animation: none; }
+  .splash.go .splash-title { animation: dodoFadeIn .01s linear both; }
 }
