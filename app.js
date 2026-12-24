@@ -54,13 +54,24 @@ function relDue(w) {
 function show(view) {
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${view}`));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === view));
+  // Auf „Neues Wort“ wird das ＋ zum Speichern-Knopf
+  const add = $('.tab-add');
+  add.classList.toggle('is-save', view === 'add');
+  add.setAttribute('aria-label', view === 'add' ? 'Wort speichern' : 'Wort hinzufügen');
   moveLens(true);
   window.scrollTo(0, 0);
   if (view === 'home') renderHome();
   if (view === 'list') renderList();
   if (view === 'add') setTimeout(() => $('#in-source').focus(), 50);
 }
-document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => show(t.dataset.view)));
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+  if (t.classList.contains('is-save')) {
+    if (!$('#btn-save').disabled) $('#btn-save').click();
+    else { toast($('#in-source').value.trim() ? 'Warte kurz auf die Übersetzung' : 'Tipp zuerst ein Wort ein'); $('#in-source').focus(); }
+    return;
+  }
+  show(t.dataset.view);
+}));
 
 // Glaslinse unter den aktiven Tab schieben
 function moveLens(animate) {
@@ -200,7 +211,11 @@ $('#alts').addEventListener('click', (e) => {
   updateSaveBtn();
 });
 $('#in-target').addEventListener('input', updateSaveBtn);
-function updateSaveBtn() { $('#btn-save').disabled = !($('#in-source').value.trim() && $('#in-target').value.trim()); }
+function updateSaveBtn() {
+  const ready = !!($('#in-source').value.trim() && $('#in-target').value.trim());
+  $('#btn-save').disabled = !ready;
+  $('.tab-add').classList.toggle('ready', ready);
+}
 
 $('#source-chips').innerHTML = SOURCES.map(([k, i, l]) => `<button class="chip ${k === source ? 'on' : ''}" data-k="${k}">${ic(i)}${l}</button>`).join('');
 $('#source-chips').addEventListener('click', (e) => {
