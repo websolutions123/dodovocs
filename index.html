@@ -90,14 +90,6 @@
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-title"><i class="tile" style="--c:#3B8EEA"><svg class="ic"><use href="#i-shield"/></svg></i><h2>Sicherung</h2></div>
-        <p class="muted">Deine Wörter liegen nur auf diesem Gerät. Exportiere sie ab und zu als Sicherung.</p>
-        <div class="row">
-          <button class="btn ghost" id="btn-export"><svg class="ic"><use href="#i-download"/></svg>Exportieren</button>
-          <label class="btn ghost"><svg class="ic"><use href="#i-upload"/></svg>Importieren<input type="file" id="file-import" accept="application/json" hidden></label>
-        </div>
-      </div>
     </section>
 
     <!-- ADD -->
@@ -142,6 +134,14 @@
       <label class="search"><svg class="ic"><use href="#i-search"/></svg><input class="field" id="in-search" placeholder="Suchen …" autocomplete="off"></label>
       <ul class="wordlist" id="wordlist"></ul>
       <div class="empty" id="list-empty" hidden></div>
+      <div class="card backup-card">
+        <div class="card-title"><i class="tile" style="--c:#3B8EEA"><svg class="ic"><use href="#i-shield"/></svg></i><h2>Sicherung</h2></div>
+        <p class="muted">Deine Wörter liegen nur auf diesem Gerät. Exportiere sie ab und zu als Sicherung.</p>
+        <div class="row">
+          <button class="btn ghost" id="btn-export"><svg class="ic"><use href="#i-download"/></svg>Exportieren</button>
+          <label class="btn ghost"><svg class="ic"><use href="#i-upload"/></svg>Importieren<input type="file" id="file-import" accept="application/json" hidden></label>
+        </div>
+      </div>
     </section>
   </main>
 

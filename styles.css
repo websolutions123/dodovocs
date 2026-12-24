@@ -349,3 +349,5 @@ h3 { font-size: 16px; margin: 0 0 10px; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.backup-card { margin-top: 22px; }
