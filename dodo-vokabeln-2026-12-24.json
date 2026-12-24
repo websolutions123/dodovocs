@@ -1,0 +1,44 @@
+{
+  "words": [
+    {
+      "id": "t0",
+      "en": "to whisper",
+      "de": "flüstern",
+      "source": "film",
+      "note": "",
+      "stage": 0,
+      "due": 1798070749750,
+      "created": 1798070750750,
+      "reviews": 0,
+      "correct": 0
+    },
+    {
+      "id": "t1",
+      "en": "reluctant",
+      "de": "widerwillig",
+      "source": "book",
+      "note": "",
+      "stage": 1,
+      "due": 1798070749750,
+      "created": 1798070750750,
+      "reviews": 0,
+      "correct": 0
+    },
+    {
+      "id": "t2",
+      "en": "eerie",
+      "de": "unheimlich",
+      "source": "film",
+      "note": "",
+      "stage": 2,
+      "due": 1798070749750,
+      "created": 1798070750750,
+      "reviews": 0,
+      "correct": 0
+    }
+  ],
+  "xp": 0,
+  "streak": 0,
+  "lastDay": null,
+  "reminder": "19:00"
+}

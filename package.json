@@ -1,0 +1,6 @@
+{
+  "name": "dodo-vokabeln",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" }
+}

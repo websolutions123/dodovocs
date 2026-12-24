@@ -30,6 +30,7 @@ function save() {
   const due = dueWords().length;
   if ('setAppBadge' in navigator) (due ? navigator.setAppBadge(due) : navigator.clearAppBadge()).catch(() => {});
   if (NATIVE) scheduleNative();
+  if (state.push) syncPush();
 }
 
 // ---------- Datum ----------
@@ -550,7 +551,7 @@ function confetti() {
 }
 
 // ---------- Erinnerung ----------
-$('#reminder-time').addEventListener('change', (e) => { state.reminder = e.target.value; save(); });
+$('#reminder-time').addEventListener('change', (e) => { state.reminder = e.target.value; save(); renderReminder(); });
 
 // In der iPhone-App: echte Mitteilungen. Für jeden der nächsten 30 Tage plant iOS eine Erinnerung
 // zur gewählten Uhrzeit, mit der Zahl der dann fälligen Wörter. Tage ohne fällige Wörter bleiben still.
@@ -582,8 +583,115 @@ if (NATIVE) {
   NATIVE.postMessage({ type: 'checkPermission' });
 }
 
+// ---------- Push (Web-App auf dem Home-Bildschirm, wie bei Tagwerk) ----------
+// Der Server schickt zur gewählten Stunde ein leeres Signal, aber nur an Tagen, an denen Wörter
+// fällig sind. Wie viele es sind, liest der Service Worker aus dem Cache, den die App hier füllt.
+const PUSH_API = 'api/push';
+const PUSH_OK = !NATIVE && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+// Fällige Wörter zur Erinnerungszeit an den nächsten 30 Tagen
+function dueByDay() {
+  const [h, m] = (state.reminder || '19:00').split(':').map(Number);
+  const days = {};
+  for (let d = 0; d < 30; d++) {
+    const at = new Date(startOfDay() + d * DAY + DAY / 2);
+    at.setHours(h, m, 0, 0);
+    const n = state.words.filter((w) => w.due <= at.getTime()).length;
+    if (n) days[isoDay(at)] = n;
+  }
+  return days;
+}
+async function postPush(body) {
+  const res = await fetch(PUSH_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Der Server ist gerade nicht erreichbar.');
+  return data;
+}
+async function pushSubscription(create) {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub && create) {
+    const res = await fetch(PUSH_API);
+    if (!res.ok) throw new Error('Mitteilungen sind auf dem Server noch nicht eingerichtet.');
+    const raw = atob((await res.json()).publicKey.replace(/-/g, '+').replace(/_/g, '/'));
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, (c) => c.charCodeAt(0)) });
+  }
+  return sub;
+}
+// Cache für den Service Worker füllen und dem Server Stunde + fällige Tage melden (nur bei Änderung)
+async function pushSync(force) {
+  const days = dueByDay();
+  try {
+    const cache = await caches.open('dodo-push');
+    await cache.put('/__due', new Response(JSON.stringify({ days }), { headers: { 'content-type': 'application/json' } }));
+  } catch { /* Speicher blockiert */ }
+  const payload = { hour: Number((state.reminder || '19:00').split(':')[0]), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, days: Object.keys(days) };
+  const sig = JSON.stringify(payload);
+  if (!force && localStorage.getItem('dodo-push-sig') === sig) return;
+  const sub = await pushSubscription(Notification.permission === 'granted');
+  if (!sub) return;
+  await postPush({ op: 'subscribe', endpoint: sub.endpoint, ...payload });
+  localStorage.setItem('dodo-push-sig', sig);
+}
+function syncPush() {
+  clearTimeout(syncPush.t);
+  syncPush.t = setTimeout(() => pushSync().catch(() => {}), 2000);
+}
+
+function renderReminder() {
+  if (NATIVE) return;
+  const btn = $('#btn-ics'), text = $('#reminder-text'), test = $('#btn-push-test');
+  const hour = Number((state.reminder || '19:00').split(':')[0]);
+  test.hidden = !state.push;
+  if (PUSH_OK && (STANDALONE || !IS_IOS)) {
+    text.textContent = `Dodo schickt dir gegen ${hour} Uhr eine Mitteilung, wenn Wörter fällig sind. An Tagen ohne fällige Wörter bleibt er still.`;
+    btn.innerHTML = state.push ? `${ic('check')}<span>Mitteilungen aktiv</span>` : `${ic('bell')}<span>Mitteilungen aktivieren</span>`;
+    btn.classList.toggle('secondary', !state.push);
+    btn.classList.toggle('ghost', !!state.push);
+  } else if (IS_IOS && !STANDALONE) {
+    text.innerHTML = 'Damit Dodo dir Mitteilungen schicken kann, füge ihn zum Home-Bildschirm hinzu: In Safari auf <b>Teilen</b> tippen, dann <b>„Zum Home-Bildschirm“</b>. Öffne Dodo danach über das neue Icon.';
+  }
+}
+async function togglePush() {
+  if (state.push) {
+    state.push = false; save(); renderReminder();
+    localStorage.removeItem('dodo-push-sig');
+    try {
+      const sub = await pushSubscription(false);
+      if (sub) { await postPush({ op: 'unsubscribe', endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
+    } catch { /* egal */ }
+    toast('Mitteilungen ausgeschaltet');
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { toast('Erlaube Mitteilungen in den iPhone-Einstellungen unter Dodo'); return; }
+  try {
+    await pushSubscription(true);
+    state.push = true; save();
+    await pushSync(true);
+    renderReminder();
+    toast('Dodo meldet sich, wenn Wörter fällig sind');
+  } catch (e) {
+    state.push = false; save(); renderReminder();
+    toast(e.message || 'Das hat nicht geklappt');
+  }
+}
+$('#btn-push-test').addEventListener('click', async () => {
+  try {
+    await pushSync(true);
+    const sub = await pushSubscription(false);
+    if (!sub) throw new Error('Dieses Gerät ist nicht angemeldet.');
+    await postPush({ op: 'test', endpoint: sub.endpoint });
+    toast('Test gesendet. Die Mitteilung kommt gleich.');
+  } catch (e) { toast(e.message); }
+});
+
 $('#btn-ics').addEventListener('click', () => {
   if (NATIVE) { NATIVE.postMessage({ type: 'requestPermission' }); return; }
+  if (PUSH_OK && (STANDALONE || !IS_IOS)) { togglePush(); return; }
   const [h, m] = (state.reminder || '19:00').split(':');
   const d = new Date(); const pad = (n) => String(n).padStart(2, '0');
   const start = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(h)}${pad(m)}00`;
@@ -633,6 +741,13 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.ser
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !S) renderHome(); });
 
 renderDir();
+renderReminder();
+if (state.push && PUSH_OK) pushSync().catch(() => {}); // Stunde, Zeitzone, Tage frisch halten
+// Aus einer Mitteilung geöffnet: direkt lernen
+if (new URLSearchParams(location.search).has('learn')) {
+  history.replaceState(null, '', location.pathname);
+  if (dueWords().length) setTimeout(startSession, 300);
+}
 $('#add-dodo').innerHTML = dodoImg('listen');
 $('#plan-dodo').innerHTML = dodoImg('check');
 renderHome();

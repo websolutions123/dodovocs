@@ -2,3 +2,5 @@
 .claude/
 xcuserdata/
 *.xcuserstate
+.vercel
+.env*
