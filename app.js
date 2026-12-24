@@ -740,6 +740,22 @@ function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !S) renderHome(); });
 
+// ---------- Hell / Dunkel ----------
+function applyTheme(dark, save) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]').content = dark ? '#14161F' : '#FFF8EE';
+  $('#theme-toggle').setAttribute('aria-label', dark ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
+  if (save) localStorage.setItem('dodo-theme', dark ? 'dark' : 'light');
+}
+applyTheme(document.documentElement.dataset.theme === 'dark', false);
+$('#theme-toggle').addEventListener('click', () => {
+  const btn = $('#theme-toggle');
+  btn.classList.remove('spin'); void btn.offsetWidth; btn.classList.add('spin');
+  applyTheme(document.documentElement.dataset.theme !== 'dark', true);
+});
+// Ohne eigene Wahl folgt Dodo dem iPhone
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { if (!localStorage.getItem('dodo-theme')) applyTheme(e.matches, false); });
+
 renderDir();
 renderReminder();
 if (state.push && PUSH_OK) pushSync().catch(() => {}); // Stunde, Zeitzone, Tage frisch halten

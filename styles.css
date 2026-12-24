@@ -487,3 +487,92 @@ h3 { font-size: 16px; margin: 0 0 10px; font-weight: 800; }
   .splash.go .splash-jump, .splash.go .splash-spin, .splash.go .splash-squash, .splash.go .splash-shadow { animation: none; }
   .splash.go .splash-title { animation: dodoFadeIn .01s linear both; }
 }
+
+/* ---------- Schalter Hell / Dunkel ---------- */
+.theme-toggle {
+  position: relative; width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; padding: 0; cursor: pointer;
+  background: var(--card); border: 2px solid var(--line); display: grid; place-items: center; overflow: hidden;
+}
+.theme-toggle svg {
+  grid-area: 1 / 1; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round;
+  transition: transform .5s cubic-bezier(.3,1.4,.5,1), opacity .3s ease;
+}
+.theme-toggle .tt-sun { color: #F0A417; }
+.theme-toggle .tt-sun circle { fill: #FFC94A; stroke: #F0A417; }
+.theme-toggle .tt-moon { color: var(--primary); }
+.theme-toggle .tt-moon path { fill: color-mix(in srgb, var(--primary) 28%, transparent); }
+/* Hell: Mond zeigt, wohin es geht. Dunkel: Sonne. */
+.theme-toggle .tt-sun { opacity: 0; transform: rotate(-90deg) scale(.4); }
+[data-theme="dark"] .theme-toggle .tt-sun { opacity: 1; transform: none; }
+[data-theme="dark"] .theme-toggle .tt-moon { opacity: 0; transform: rotate(90deg) scale(.4); }
+.theme-toggle:active { transform: scale(.9); }
+.theme-toggle.spin { animation: ttPop .5s cubic-bezier(.3,1.5,.5,1); }
+@keyframes ttPop { 40% { transform: scale(1.15); } }
+html { transition: background-color .3s ease; }
+body, .card, .stat, .pill, .word, .chip, .option, .field, .bubble, .bubble::after, .saved-word, .saved-step {
+  transition: background-color .3s ease, border-color .3s ease, color .3s ease;
+}
+
+/* ---------- Dunkles Design ---------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14161F;
+  --card: #1E2130;
+  --ink: #EEF0F7;
+  --muted: #98A1B6;
+  --line: #2E3347;
+  --primary: #9277FF;
+  --primary-dark: #6347E8;
+  --green-bg: #173322;
+  --red-bg: #3B1E22;
+  --soft: #29254A;
+  --soft-line: #3D3570;
+}
+[data-theme="dark"] .tile { background: color-mix(in srgb, var(--c, var(--primary)) 22%, var(--card)); }
+[data-theme="dark"] .dodo { filter: drop-shadow(0 6px 0 rgba(0,0,0,.25)); }
+[data-theme="dark"] .today { box-shadow: 0 6px 0 #3B279E, 0 20px 34px -14px rgba(0,0,0,.6); }
+[data-theme="dark"] .today.all-done { box-shadow: 0 6px 0 #1C6B34, 0 20px 34px -14px rgba(0,0,0,.6); }
+[data-theme="dark"] .btn:disabled { background: #2A2E3F; color: #646B80; box-shadow: 0 5px 0 #222536; }
+[data-theme="dark"] .field { background: #181B27; }
+[data-theme="dark"] .result-card { border-color: var(--soft-line); }
+[data-theme="dark"] .loader { border-color: var(--soft-line); border-top-color: var(--primary); }
+[data-theme="dark"] .chip.on, [data-theme="dark"] .option.sel { background: var(--soft); color: #C9BCFF; box-shadow: 0 3px 0 var(--soft-line); }
+[data-theme="dark"] .word .src, [data-theme="dark"] .say { background: var(--soft); }
+[data-theme="dark"] .saved-src { background: var(--soft); color: #C9BCFF; }
+[data-theme="dark"] .option.right { box-shadow: 0 4px 0 #1E4A2C; color: #6FE095; }
+[data-theme="dark"] .option.wrong { box-shadow: 0 4px 0 #5A2A2F; color: #FF8A8E; }
+[data-theme="dark"] .ok .feedback { color: #6FE095; }
+[data-theme="dark"] .bad .feedback { color: #FF8A8E; }
+[data-theme="dark"] .saved h1 { color: #6FE095; }
+[data-theme="dark"] .flip-answer { background: #1C1A30; border-color: var(--soft-line); }
+[data-theme="dark"] .lvl-dots i:not(.on) { background: var(--line); }
+[data-theme="dark"] .progress { background: #2A2E3F; }
+[data-theme="dark"] .feedback .badge, [data-theme="dark"] .done-stat b { background: var(--card); }
+[data-theme="dark"] .saved { background: radial-gradient(90% 55% at 50% 30%, #173322 0%, var(--bg) 70%); }
+[data-theme="dark"] .toast { background: #2D3247; color: #fff; }
+[data-theme="dark"] .sheet-backdrop { background: rgba(0,0,0,.55); }
+[data-theme="dark"] .done h1, [data-theme="dark"] .brand, [data-theme="dark"] .saved-de, [data-theme="dark"] .field.result, [data-theme="dark"] .flip-answer { color: #A893FF; }
+/* Liquid Glass bei Nacht: dunkles Glas, feinere Lichtkante */
+[data-theme="dark"] .glass {
+  background: linear-gradient(180deg, rgba(48,53,74,.72), rgba(30,33,48,.55));
+  border-color: rgba(255,255,255,.12);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 1px rgba(255,255,255,.04),
+    0 12px 32px -6px rgba(0,0,0,.6), 0 2px 6px rgba(0,0,0,.3);
+}
+[data-theme="dark"] .glass::before { background: radial-gradient(120% 90% at 22% -10%, rgba(255,255,255,.14), rgba(255,255,255,0) 55%); }
+[data-theme="dark"] .tab { color: #A3AAC0; }
+[data-theme="dark"] .tab.active { color: #B3A2FF; }
+[data-theme="dark"] .tab-lens { background: linear-gradient(180deg, rgba(146,119,255,.20), rgba(146,119,255,.30));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 1px rgba(146,119,255,.25), 0 2px 8px rgba(0,0,0,.3); }
+[data-theme="dark"] .tab-add { border-color: rgba(255,255,255,.22); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-theme="dark"] .glass { background: rgba(30,33,48,.96); }
+}
+/* Kopfzeile mit Schalter auf schmalen iPhones kompakter */
+@media (max-width: 420px) {
+  .topbar { gap: 6px; }
+  .brand { font-size: 21px; }
+  .pills { gap: 6px; }
+  .pill { padding: 4px 10px 4px 7px; font-size: 14px; }
+  .theme-toggle { width: 36px; height: 36px; }
+}

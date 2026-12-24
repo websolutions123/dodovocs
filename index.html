@@ -13,6 +13,15 @@
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="stylesheet" href="styles.css">
+  <script>
+    // Farbschema vor dem ersten Zeichnen setzen, damit nichts aufblitzt
+    (function () {
+      var t = null; try { t = localStorage.getItem('dodo-theme'); } catch (e) {}
+      var dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name=theme-color]').content = dark ? '#14161F' : '#FFF8EE';
+    })();
+  </script>
 </head>
 <body>
 <div class="splash" id="splash" aria-hidden="true">
@@ -69,6 +78,10 @@
       <header class="topbar">
         <div class="brand">Dodo<span>Vokabeln</span></div>
         <div class="pills">
+          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Dunkles Design einschalten">
+            <svg class="tt-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.3"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+            <svg class="tt-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/></svg>
+          </button>
           <span class="pill streak" title="Tage in Folge"><svg class="ic"><use href="#i-flame"/></svg><b id="streak">0</b></span>
           <span class="pill xp" title="Erfahrungspunkte"><svg class="ic"><use href="#i-star"/></svg><b id="xp">0</b></span>
         </div>
