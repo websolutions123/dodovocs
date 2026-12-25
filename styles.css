@@ -583,3 +583,7 @@ body, .card, .stat, .pill, .word, .chip, .option, .field, .bubble, .bubble::afte
   color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, var(--card)); padding: 5px 10px; border-radius: 999px;
 }
 #learn-foot .foot-row .btn .ic { width: 20px; height: 20px; }
+.today-alt { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 12px; padding: 6px;
+  border: 0; background: none; color: #fff; opacity: .9; font-weight: 800; font-size: 14px; cursor: pointer; }
+.today-alt[hidden] { display: none; }
+.today-alt .ic { width: 17px; height: 17px; }

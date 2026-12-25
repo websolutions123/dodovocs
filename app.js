@@ -123,6 +123,7 @@ function renderHome() {
   const pct = total ? Math.round((state.words.reduce((s, w) => s + w.stage, 0) / (total * MAX_STAGE)) * 100) : 0;
   $('#ring-pct').textContent = `${pct}%`;
   $('#ring-bar').style.strokeDashoffset = 163.4 * (1 - pct / 100);
+  $('#btn-practice').hidden = !(total && due);
   $('#btn-learn').innerHTML = due ? `${ic('play')}<span>Jetzt lernen</span>`
     : total ? `${ic('repeat')}<span>Nochmal üben</span>` : `${ic('plus')}<span>Erstes Wort hinzufügen</span>`;
 
@@ -134,6 +135,7 @@ function renderHome() {
   }).join('');
   $('#reminder-time').value = state.reminder;
 }
+$('#btn-practice').addEventListener('click', () => startSession(true));
 $('#btn-learn').addEventListener('click', () => {
   if (dueWords().length) startSession();
   else if (state.words.length) startSession(true);
@@ -356,10 +358,10 @@ function practiceWords() {
   const weak = (w) => w.stage * 2 + (w.reviews ? (w.correct / w.reviews) * 3 : 1.5) + Math.random() * 2.5;
   return [...state.words].sort((x, y) => weak(x) - weak(y)).slice(0, SESSION_SIZE).sort(() => Math.random() - 0.5);
 }
-function startSession(practice = false) {
-  const queue = practice ? practiceWords() : dueWords().slice(0, SESSION_SIZE);
+function startSession(practice = false, words = null) {
+  const queue = words ? words.slice().sort(() => Math.random() - 0.5) : practice ? practiceWords() : dueWords().slice(0, SESSION_SIZE);
   if (!queue.length) return;
-  S = { practice, queue: queue.map((w) => ({ w, retry: false })), total: queue.length, done: 0, firstTry: 0, xp: 0, graded: new Set() };
+  S = { practice, words: queue.slice(), queue: queue.map((w) => ({ w, retry: false })), total: queue.length, done: 0, firstTry: 0, xp: 0, graded: new Set() };
   $('#learn').classList.toggle('practice', practice);
   $('#learn').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -546,10 +548,12 @@ function finish() {
     </div></div>`;
   $('#learn-foot').className = 'learn-foot';
   $('#learn-foot').innerHTML = `<div class="foot-row">
-    <button class="btn ghost big" id="btn-again">${ic('repeat')}<span>Nochmal üben</span></button>
+    <button class="btn ghost big" id="btn-again">${ic('repeat')}<span>Nochmal</span></button>
     <button class="btn primary big" id="btn-finish">Fertig</button></div>`;
   $('#btn-finish').onclick = endLearn;
-  $('#btn-again').onclick = () => startSession(dueWords().length > 0 ? false : true);
+  // Dieselben Wörter gleich noch einmal, als Übung
+  const same = S.words.filter((w) => state.words.includes(w));
+  $('#btn-again').onclick = () => startSession(true, same);
   confetti();
 }
 function confetti() {
