@@ -124,7 +124,7 @@ function renderHome() {
   $('#ring-pct').textContent = `${pct}%`;
   $('#ring-bar').style.strokeDashoffset = 163.4 * (1 - pct / 100);
   $('#btn-learn').innerHTML = due ? `${ic('play')}<span>Jetzt lernen</span>`
-    : `${ic('plus')}<span>${total ? 'Neues Wort' : 'Erstes Wort hinzufügen'}</span>`;
+    : total ? `${ic('repeat')}<span>Nochmal üben</span>` : `${ic('plus')}<span>Erstes Wort hinzufügen</span>`;
 
   $('#plan').innerHTML = INTERVALS.map((_, i) => {
     const n = state.words.filter((w) => w.stage === i).length;
@@ -134,7 +134,11 @@ function renderHome() {
   }).join('');
   $('#reminder-time').value = state.reminder;
 }
-$('#btn-learn').addEventListener('click', () => (dueWords().length ? startSession() : show('add')));
+$('#btn-learn').addEventListener('click', () => {
+  if (dueWords().length) startSession();
+  else if (state.words.length) startSession(true);
+  else show('add');
+});
 
 // ---------- Übersetzen ----------
 let dir = { from: 'en', to: 'de' };
@@ -346,10 +350,17 @@ $('#ed-delete').addEventListener('click', () => {
 // ---------- Lernen ----------
 let S = null; // aktuelle Lerneinheit
 
-function startSession() {
-  const queue = dueWords().slice(0, SESSION_SIZE);
+// Freies Üben: so oft man will, ohne den Wiederholungsplan zu verändern.
+// Zuerst die wackligen Wörter (niedrige Stufe, oft falsch), dann gemischt.
+function practiceWords() {
+  const weak = (w) => w.stage * 2 + (w.reviews ? (w.correct / w.reviews) * 3 : 1.5) + Math.random() * 2.5;
+  return [...state.words].sort((x, y) => weak(x) - weak(y)).slice(0, SESSION_SIZE).sort(() => Math.random() - 0.5);
+}
+function startSession(practice = false) {
+  const queue = practice ? practiceWords() : dueWords().slice(0, SESSION_SIZE);
   if (!queue.length) return;
-  S = { queue: queue.map((w) => ({ w, retry: false })), total: queue.length, done: 0, firstTry: 0, xp: 0, graded: new Set() };
+  S = { practice, queue: queue.map((w) => ({ w, retry: false })), total: queue.length, done: 0, firstTry: 0, xp: 0, graded: new Set() };
+  $('#learn').classList.toggle('practice', practice);
   $('#learn').hidden = false;
   document.body.style.overflow = 'hidden';
   nextCard();
@@ -482,7 +493,9 @@ function grade(ok, isFlip) {
   const { item } = S.cur;
   const w = item.w;
   // Nur der erste Versuch zählt für den Wiederholungsplan
-  if (!S.graded.has(w.id)) {
+  if (S.practice) {
+    if (!S.graded.has(w.id)) { S.graded.add(w.id); if (ok) { S.firstTry++; S.xp += 5; } }
+  } else if (!S.graded.has(w.id)) {
     S.graded.add(w.id);
     w.reviews++;
     if (ok) {
@@ -525,15 +538,18 @@ function finish() {
   save();
   const acc = Math.round((S.firstTry / S.total) * 100);
   const pose = acc === 100 ? 'trophy' : state.streak >= 3 ? 'fire' : 'dance';
-  $('#exercise').innerHTML = `<div class="done">${dodoImg(pose, 'pop')}<h1>${acc === 100 ? 'Alles richtig!' : 'Einheit geschafft!'}</h1>
+  $('#exercise').innerHTML = `<div class="done">${dodoImg(pose, 'pop')}<h1>${acc === 100 ? 'Alles richtig!' : S.practice ? 'Übung geschafft!' : 'Einheit geschafft!'}</h1>
     <div class="done-stats">
       <div class="done-stat" style="border-color:var(--yellow)"><span style="background:var(--yellow)">XP</span><b>+${S.xp}</b></div>
       <div class="done-stat" style="border-color:var(--green)"><span style="background:var(--green)">Treffer</span><b>${acc}%</b></div>
       <div class="done-stat" style="border-color:#FF7A2F"><span style="background:#FF7A2F">Serie</span><b>${ic('flame')} ${state.streak}</b></div>
     </div></div>`;
   $('#learn-foot').className = 'learn-foot';
-  $('#learn-foot').innerHTML = `<button class="btn primary big full" id="btn-finish">Weiter</button>`;
+  $('#learn-foot').innerHTML = `<div class="foot-row">
+    <button class="btn ghost big" id="btn-again">${ic('repeat')}<span>Nochmal üben</span></button>
+    <button class="btn primary big" id="btn-finish">Fertig</button></div>`;
   $('#btn-finish').onclick = endLearn;
+  $('#btn-again').onclick = () => startSession(dueWords().length > 0 ? false : true);
   confetti();
 }
 function confetti() {
